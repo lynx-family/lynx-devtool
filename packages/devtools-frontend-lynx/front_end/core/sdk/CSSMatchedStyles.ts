@@ -425,6 +425,72 @@ export class CSSMatchedStyles {
   }
 }
 
+// A string is a serialized run of named layers. An anonymous layer is identified
+// by its declaration range, or null when the backend provides no usable identity.
+type CascadeLayerPathPart = string|{sourceKey: string}|null;
+
+function cascadeLayerPath(rule: CSSStyleRule, serializedNames: boolean): CascadeLayerPathPart[] {
+  const path: CascadeLayerPathPart[] = [];
+  for (const layer of rule.layers) {
+    if (layer.text) {
+      // Chromium serializes names as CSS, so a qualified name "a.b" and the
+      // nested path ["a", "b"] match without losing an escaped literal dot.
+      // Legacy Lynx reports raw individual segments without source metadata.
+      const name = serializedNames ? layer.text : CSS.escape(layer.text);
+      const last = path[path.length - 1];
+      if (typeof last === 'string') {
+        path[path.length - 1] = `${last}.${name}`;
+      } else {
+        path.push(name);
+      }
+      continue;
+    }
+    const {range, styleSheetId} = layer;
+    path.push(range && styleSheetId ? {
+      sourceKey: JSON.stringify([styleSheetId, range.startLine, range.startColumn, range.endLine, range.endColumn]),
+    } : null);
+  }
+  return path;
+}
+
+// For `!important` declarations the cascade-layer order is reversed: a declaration
+// in an earlier-declared layer wins over one in a later-declared layer, and any
+// layered `!important` wins over an unlayered one. Properties are processed here in
+// descending normal-cascade priority, so when two `!important` author declarations
+// come from different layers the one encountered later (weaker in the normal order,
+// i.e. the earlier layer) must win instead. See
+// https://www.w3.org/TR/css-cascade-5/#layer-ordering
+function winsByImportantLayerOrder(property: CSSProperty, activeProperty: CSSProperty): boolean {
+  if (!property.important || !activeProperty.important) {
+    return false;
+  }
+  const rule = property.ownerStyle.parentRule;
+  const activeRule = activeProperty.ownerStyle.parentRule;
+  if (!(rule instanceof CSSStyleRule) || !rule.isRegular() ||
+      !(activeRule instanceof CSSStyleRule) || !activeRule.isRegular()) {
+    return false;
+  }
+  const layerId = rule.layers[rule.layers.length - 1]?.layerId;
+  const activeLayerId = activeRule.layers[activeRule.layers.length - 1]?.layerId;
+  if (layerId !== undefined && activeLayerId !== undefined) {
+    return layerId !== activeLayerId;
+  }
+
+  // A layer may omit its own source metadata (for example after a CSSOM edit).
+  // If either rule has layer metadata, use the Chromium encoding for both.
+  const serializedNames = [rule, activeRule].some(rule => rule.layers.some(layer => layer.styleSheetId || layer.range));
+  const path = cascadeLayerPath(rule, serializedNames);
+  const activePath = cascadeLayerPath(activeRule, serializedNames);
+  return path.length !== activePath.length || path.some((part, index) => {
+    const activePart = activePath[index];
+    if (typeof part === 'string' || typeof activePart === 'string') {
+      return part !== activePart;
+    }
+    // Two anonymous entries with incomplete metadata cannot be compared.
+    return part !== null && activePart !== null && part.sourceKey !== activePart.sourceKey;
+  });
+}
+
 class NodeCascade {
   _matchedStyles: CSSMatchedStyles;
   _styles: CSSStyleDeclaration[];
@@ -485,7 +551,8 @@ class NodeCascade {
         }
 
         const activeProperty = this._activeProperties.get(canonicalName);
-        if (activeProperty && (activeProperty.important || !property.important)) {
+        if (activeProperty && !winsByImportantLayerOrder(property, activeProperty) &&
+            (activeProperty.important || !property.important)) {
           this._propertiesState.set(property, PropertyState.Overloaded);
           continue;
         }
