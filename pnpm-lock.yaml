@@ -2138,8 +2138,8 @@ importers:
   packages/lynx-devtool-cli:
     dependencies:
       '@lynx-js/debug-router-connector':
-        specifier: 0.0.22
-        version: 0.0.22
+        specifier: 0.0.24
+        version: 0.0.24
       '@lynx-js/lynx-devtool-utils':
         specifier: workspace:*
         version: link:../lynx-devtool-utils
@@ -5886,8 +5886,8 @@ packages:
       react: 17.0.2
     dev: true
 
-  /@lynx-js/debug-router-connector@0.0.22:
-    resolution: {integrity: sha512-D32+4BzmfAUMODlu578CciP0hIwMdR6Akk/AC0q8vbGvDh4ATRGcEMqtV6sTJTIF3UnChMSLFZjJ0WAofPw/3A==}
+  /@lynx-js/debug-router-connector@0.0.24:
+    resolution: {integrity: sha512-ojjX4LKhmwz6vUcFWxq7EcSh2I2RK0eQv51jfvRpg/UHCgvw3aiwNYZYR4u9t2OzpZpDJQ+F0/XS1W1r+4FYzQ==}
     dependencies:
       '@aws-sdk/client-s3': 3.669.0
       '@devicefarmer/adbkit': 3.2.4
