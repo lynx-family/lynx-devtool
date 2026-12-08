@@ -92,6 +92,41 @@ describe('page environment', () => {
     assert.equal(logs[1].matchedParams, undefined);
   });
 
+  test('applies global prop defaults only to the requested page', async () => {
+    const defaults = { appTheme: 'dark', aid: '1128' };
+    const first = await manager.open({ target, defaultGlobalProps: defaults });
+    assert.deepEqual(runtime.windows.get(first.id).options.lynxOptions.globalProps, defaults);
+
+    const mocked = await manager.open({
+      target,
+      defaultGlobalProps: defaults,
+      pageEnvironment: {
+        globalProps: async () => ({ appTheme: 'light', queryItems: { tab: 'one' } }),
+      },
+    });
+    assert.deepEqual(runtime.windows.get(mocked.id).options.lynxOptions.globalProps, {
+      aid: '1128',
+      appTheme: 'light',
+      queryItems: { tab: 'one' },
+    });
+    assert.equal(defaults.appTheme, 'dark');
+
+    const explicit = await manager.open({
+      target,
+      defaultGlobalProps: defaults,
+      pageEnvironment: { globalProps: { appTheme: 'light', fromMock: true } },
+      lynxOptions: { globalProps: { appTheme: 'explicit' } },
+    });
+    // Keep the existing lynxOptions replacement semantics, with host defaults underneath.
+    assert.deepEqual(runtime.windows.get(explicit.id).options.lynxOptions.globalProps, {
+      aid: '1128',
+      appTheme: 'explicit',
+    });
+    const next = await manager.open({ target });
+    assert.equal(runtime.windows.get(next.id).options.lynxOptions?.globalProps, undefined);
+    assert.equal(runtime.windows.get(first.id).options.lynxOptions.globalProps.appTheme, 'dark');
+  });
+
   test('releases page environment when its window is closed', async () => {
     const page = await openEnvironment({
       jsb: { bridge: [{ name: 'x.request', result: { ok: true } }] },
@@ -248,6 +283,27 @@ describe('page environment', () => {
         server.close((error) => (error ? reject(error) : resolve()));
       });
     }
+  });
+
+  test('times out if the remote page environment body does not finish downloading', async (t) => {
+    const controller = new AbortController();
+    t.mock.method(AbortSignal, 'timeout', (milliseconds) => {
+      assert.equal(milliseconds, 5_000);
+      return controller.signal;
+    });
+    t.mock.method(globalThis, 'fetch', async (_url, { signal }) => ({
+      ok: true,
+      async text() {
+        controller.abort();
+        signal.throwIfAborted();
+      },
+    }));
+
+    await assert.rejects(
+      () => manager.open({ target, pageEnvironment: 'https://example.test/page-env.json' }),
+      /Download timed out after 5 seconds/
+    );
+    assert.equal(runtime.windows.size, 0);
   });
 
   test('loads page environments from file URLs', async () => {

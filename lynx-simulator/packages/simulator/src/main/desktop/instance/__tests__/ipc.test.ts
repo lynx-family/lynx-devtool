@@ -167,6 +167,7 @@ describe('instance IPC', () => {
   });
 
   test('returns reachable instance status and reports stale records', async () => {
+    const label = 'test label';
     await startTestServer('sim_active', async (request) => {
       if (request.command === 'ping') {
         return { ok: true, instanceId: 'sim_active' };
@@ -175,17 +176,19 @@ describe('instance IPC', () => {
         ok: true,
         pid: process.pid,
         windows: [{ id: 'win_active' }],
+        label,
       };
     });
     writeInstanceRecord(createRecord('sim_stale', 99999999));
 
-    await expect(getAllInstanceStatuses()).resolves.toEqual({
+    await expect(getAllInstanceStatuses(({ label }) => ({ label }))).resolves.toEqual({
       ok: true,
       instances: [
         {
           instanceId: 'sim_active',
           pid: process.pid,
           windowCount: 1,
+          label,
         },
       ],
       unavailableInstances: [

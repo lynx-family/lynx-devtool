@@ -15,6 +15,7 @@ export function registerApplicationJSBHandlers(options: {
   runtime: SimulatorRuntime;
   cwd: string;
   writeLog?: (event: string, payload?: Record<string, unknown>) => void;
+  openPage: SimulatorRuntime['open'];
 }): void {
   registerOpenPageJSB(options);
   registerConnectDevToolJSB(options);
@@ -64,6 +65,7 @@ function registerOpenPageJSB(options: {
   runtime: SimulatorRuntime;
   cwd: string;
   writeLog?: (event: string, payload?: Record<string, unknown>) => void;
+  openPage: SimulatorRuntime['open'];
 }): void {
   options.runtime.registerJSBHandler({
     name: OPEN_PAGE_JSB,
@@ -93,14 +95,22 @@ function registerOpenPageJSB(options: {
         };
       }
 
-      const ref = await options.runtime.open({
-        target,
-        cwd: options.cwd,
-        window: {
-          ...(sizeResult.size !== undefined ? { size: sizeResult.size } : {}),
-          backgroundColor: getAppWindowBackgroundColor(),
-        },
-      });
+      let ref;
+      try {
+        ref = await options.openPage({
+          target,
+          cwd: options.cwd,
+          window: {
+            ...(sizeResult.size !== undefined ? { size: sizeResult.size } : {}),
+            backgroundColor: getAppWindowBackgroundColor(),
+          },
+        });
+      } catch (error) {
+        return {
+          ok: false,
+          message: error instanceof Error ? error.message : 'Failed to open the page.',
+        };
+      }
       const error = ref.getInfo()?.error;
       if (error) {
         options.writeLog?.(JSB_FAILED_EVENT, {

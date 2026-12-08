@@ -19,6 +19,8 @@ export interface InstanceRequest {
   command: string;
   instanceId: string;
   rawArgv?: string[];
+  /** Working directory of the calling CLI, used for all relative paths on open. */
+  cwd?: string;
 }
 
 export interface InstanceResponse {

@@ -18,7 +18,11 @@ import { getOpenDeviceScaleFactor, resolveOpenSize } from './support/openOptions
 import { applyDevToolConfig } from './support/devtool';
 import { registerOpenCardHandler } from './support/openCard';
 import { registerApplicationJSBHandlers } from './jsb/handlers';
-import { createDesktopJSBHandlers, setupDesktopExtensions } from './extensions';
+import {
+  createDesktopIntegration,
+  createDesktopJSBHandlers,
+  setupDesktopExtensions,
+} from './extensions';
 import { startInstanceIpcServer, type InstanceIpcServer } from './instance/ipc';
 import { createInstanceRequestHandler } from './instance/handlers';
 import { createInstanceId } from '../../shared/instanceRegistry';
@@ -32,7 +36,7 @@ import {
   type AppTheme,
 } from './application/theme';
 import { APP_ICON_PATH, LYNX_BUNDLE_PATH } from './application/vendorPaths';
-import { createSimulatorCommandParser } from '../../shared/commands';
+import { createSimulatorCommandParser } from '../../shared/distributionCommands';
 
 setupDesktopExtensions();
 
@@ -68,6 +72,12 @@ const WindowTypes = {
   DevToolSettings: 'devtool-settings',
 } as const;
 
+const integration = createDesktopIntegration({
+  runtime,
+  getInstanceId: () => instanceServer?.record.instanceId,
+  ensureInstance: ensureInstanceServer,
+});
+
 process.on('uncaughtExceptionMonitor', (error) => {
   recordInstanceEvent('uncaught-exception', {
     error: formatProcessError(error),
@@ -88,15 +98,21 @@ process.on('unhandledRejection', (reason) => {
   );
 });
 
+const pageEnvironment = createPageEnvironmentManager({
+  runtime,
+  onDispatch: recordInstanceEvent,
+  realHandlers: integration.realHandlers ?? createDesktopJSBHandlers(runtime),
+});
+const openPage: typeof runtime.open = async (options) => {
+  if (!integration.prepareOpen) return runtime.open(options);
+  const pageDefaults = await integration.prepareOpen();
+  return pageEnvironment.open({ ...options, ...pageDefaults });
+};
 registerApplicationJSBHandlers({
   runtime,
   cwd: process.cwd(),
   writeLog: recordInstanceEvent,
-});
-const pageEnvironment = createPageEnvironmentManager({
-  runtime,
-  realHandlers: createDesktopJSBHandlers(runtime),
-  onDispatch: recordInstanceEvent,
+  openPage,
 });
 
 runtime.addWindowEventListener((event) => {
@@ -145,7 +161,7 @@ app.whenReady().then(async () => {
     updateApplicationMenu();
     await executeLaunchCommand(getCommandArgv(process.argv));
   } catch (error) {
-    const errorInfo = toSimulatorErrorInfo(error);
+    const errorInfo = { ...toSimulatorErrorInfo(error), ...integration.formatError?.(error) };
     recordInstanceEvent('startup-failed', {
       code: errorInfo.code,
       message: errorInfo.message,
@@ -158,7 +174,7 @@ app.whenReady().then(async () => {
         message: errorInfo.message,
       })
     ) {
-      showErrorInfo(errorInfo);
+      showApplicationErrorMessage(`[${errorInfo.code}] ${errorInfo.message}`);
     }
     await shutdownApplication();
   }
@@ -191,6 +207,21 @@ async function executeLaunchCommand(argv: string[]) {
 
   const parsed = parser.parse(argv);
 
+  const extensionCommand = Object.hasOwn(integration.commands ?? {}, parsed.command)
+    ? integration.commands?.[parsed.command]
+    : undefined;
+  if (extensionCommand) {
+    try {
+      writeCliLaunchResult(await extensionCommand(parsed, true));
+    } catch (error) {
+      writeCliLaunchResult({
+        ok: false,
+        ...(integration.formatError ?? toSimulatorErrorInfo)(error),
+      });
+    }
+    await shutdownApplication();
+    return;
+  }
   switch (parsed.command) {
     case 'devices':
       printDevices();
@@ -223,15 +254,6 @@ async function openFromLaunchCommand(parsed: ParsedCommandContext): Promise<void
     return;
   }
 
-  await ensureInstanceServer();
-  recordInstanceEvent('command', {
-    trigger: ActionTriggers.LaunchCommand,
-    command: parsed.command,
-    rawArgv: parsed.rawArgv,
-  });
-  if (typeof parsed.options['connect-devtool'] === 'string') {
-    await runtime.devTool.connectDevTool(parsed.options['connect-devtool']);
-  }
   const target = parsed.args.target as string;
   const sizeResult = resolveOpenSize(parsed.options, runtime);
   if (sizeResult.error) {
@@ -247,8 +269,19 @@ async function openFromLaunchCommand(parsed: ParsedCommandContext): Promise<void
     return;
   }
 
+  const pageDefaults = await integration.prepareOpen?.(parsed.options);
+  await ensureInstanceServer();
+  recordInstanceEvent('command', {
+    trigger: ActionTriggers.LaunchCommand,
+    command: parsed.command,
+    rawArgv: parsed.rawArgv,
+  });
+  if (typeof parsed.options['connect-devtool'] === 'string') {
+    await runtime.devTool.connectDevTool(parsed.options['connect-devtool']);
+  }
   const source = parsed.options['page-env'];
   const ref = await pageEnvironment.open({
+    ...pageDefaults,
     target,
     cwd: process.cwd(),
     pageEnvironment: typeof source === 'string' ? source || undefined : undefined,
@@ -328,6 +361,7 @@ function printDevices(): void {
 }
 
 async function openHomeWindow() {
+  integration.initializeHome?.();
   await ensureInstanceServer();
   recordInstanceEvent('command', {
     trigger: ActionTriggers.LaunchCommand,
@@ -551,6 +585,7 @@ async function ensureInstanceServer(): Promise<InstanceIpcServer> {
   if (!instanceServer) {
     await registerOpenCardHandler({
       runtime,
+      openPage,
       getBackgroundColor: getAppWindowBackgroundColor,
       writeLog: recordInstanceEvent,
     });
@@ -562,6 +597,7 @@ async function ensureInstanceServer(): Promise<InstanceIpcServer> {
         runtime,
         pageEnvironment,
         instanceId,
+        integration,
         openDevToolSettingsWindow: () => {
           return openDevToolSettingsWindow({
             trigger: ActionTriggers.InstanceCommand,
@@ -598,8 +634,10 @@ async function shutdownApplication(): Promise<void> {
   const instanceId = instanceServer?.record.instanceId;
   recordInstanceEvent('shutdown-started', { instanceId }, instanceId);
 
+  integration.beforeShutdown?.();
   await closeInstanceServer();
   await runtime.dispose();
+  integration.dispose?.();
   pageEnvironment.dispose();
 
   applicationState = 'quit-allowed';

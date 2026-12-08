@@ -9,7 +9,12 @@
 // and to provide real JSB handlers. Page environment mocks still take priority
 // over these handlers.
 
-import type { JSBHandlerRegistration, SimulatorRuntime } from '@lynx-js/lynx-simulator-core';
+import type {
+  JSBHandlerRegistration,
+  SimulatorRuntime,
+  ParsedCommandContext,
+  PageEnvironmentOpenOptions,
+} from '@lynx-js/lynx-simulator-core';
 
 // Runs once when the desktop main process starts, before the runtime exists.
 export function setupDesktopExtensions(): void {}
@@ -17,4 +22,32 @@ export function setupDesktopExtensions(): void {}
 // Returns the real JSB handlers used when a page environment has no mock.
 export function createDesktopJSBHandlers(_runtime: SimulatorRuntime): JSBHandlerRegistration[] {
   return [];
+}
+
+export interface DesktopExtensionContext {
+  runtime: SimulatorRuntime;
+  getInstanceId(): string | undefined;
+  ensureInstance(): Promise<unknown>;
+}
+
+type CommandResponse = { ok: boolean; [key: string]: unknown };
+export interface DesktopIntegration {
+  realHandlers?: JSBHandlerRegistration[];
+  prepareOpen?(
+    options?: Record<string, unknown>,
+    cwd?: string
+  ): Promise<Pick<PageEnvironmentOpenOptions, 'defaultGlobalProps'>>;
+  initializeHome?(): void;
+  status?(): Promise<Record<string, unknown>>;
+  commands?: Record<
+    string,
+    (parsed: ParsedCommandContext, standalone?: boolean) => Promise<CommandResponse>
+  >;
+  formatError?(error: unknown): { code: string; message: string };
+  beforeShutdown?(): void;
+  dispose?(): void;
+}
+
+export function createDesktopIntegration(_context: DesktopExtensionContext): DesktopIntegration {
+  return {};
 }

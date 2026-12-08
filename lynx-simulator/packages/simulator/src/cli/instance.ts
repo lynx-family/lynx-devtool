@@ -13,7 +13,8 @@ import type { CliResult } from './output';
 
 export async function sendInstanceCommand(
   instanceId: string,
-  request: InstanceRequest
+  request: InstanceRequest,
+  timeoutMs = 10_000
 ): Promise<CliResult> {
   const record = readInstanceRecord(instanceId);
   if (!record) {
@@ -51,7 +52,7 @@ export async function sendInstanceCommand(
   }
 
   try {
-    return await requestInstance(record, request);
+    return await requestInstance(record, request, timeoutMs);
   } catch (error) {
     return instanceError(
       'IPC_REQUEST_FAILED',
@@ -61,7 +62,9 @@ export async function sendInstanceCommand(
   }
 }
 
-export async function getAllInstanceStatuses(): Promise<CliResult> {
+export async function getAllInstanceStatuses(
+  extendSummary?: (status: InstanceResponse) => Record<string, unknown>
+): Promise<CliResult> {
   const results = await Promise.all(
     listInstanceIds().map(async (instanceId) => ({
       instanceId,
@@ -78,6 +81,7 @@ export async function getAllInstanceStatuses(): Promise<CliResult> {
       instanceId,
       pid: result.pid,
       windowCount: Array.isArray(result.windows) ? result.windows.length : 0,
+      ...extendSummary?.(result),
     }));
   const unavailableInstances = results
     .filter(({ result }) => !result.ok)
@@ -132,13 +136,14 @@ export function cleanupStaleInstances() {
 
 function requestInstance(
   record: InstanceRecord,
-  request: InstanceRequest
+  request: InstanceRequest,
+  timeoutMs = 10_000
 ): Promise<InstanceResponse> {
   return new Promise((resolve, reject) => {
     const socket = net.connect(record.ipcEndpoint);
     let buffer = '';
 
-    socket.setTimeout(10000);
+    socket.setTimeout(timeoutMs);
     socket.on('connect', () => {
       // Send one newline-terminated JSON request after the socket connects.
       socket.write(`${JSON.stringify(request)}\n`);

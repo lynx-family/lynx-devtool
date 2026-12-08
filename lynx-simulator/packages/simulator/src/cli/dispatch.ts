@@ -23,11 +23,12 @@ export async function dispatchSimulatorCommand(
     typeof parsed.options.instance === 'string' ? parsed.options.instance : undefined;
   if (instanceId) {
     // Commands with --instance are routed to an existing simulator app.
-    return sendInstanceCommand(instanceId, {
-      command: parsed.command,
-      instanceId,
-      rawArgv: parsed.rawArgv,
-    });
+    const request = { command: parsed.command, instanceId, rawArgv: parsed.rawArgv };
+    if (parsed.command === 'open') {
+      // Allow time to prepare the page environment before opening the window.
+      return sendInstanceCommand(instanceId, { ...request, cwd }, 20_000);
+    }
+    return sendInstanceCommand(instanceId, request);
   }
 
   return dispatchCommandWithoutInstance(parsed, rawArgv, parser, cwd);

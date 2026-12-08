@@ -10,6 +10,7 @@ import {
 
 interface RegisterOpenCardHandlerOptions {
   runtime: SimulatorRuntime;
+  openPage: SimulatorRuntime['open'];
   getBackgroundColor: () => string;
   writeLog: (event: string, detail: Record<string, unknown>) => void;
 }
@@ -26,7 +27,7 @@ async function openCard(url: string, options: RegisterOpenCardHandlerOptions): P
   options.writeLog('open-card-requested', { url });
 
   try {
-    const ref = await options.runtime.open({
+    const ref = await options.openPage({
       target: url,
       cwd: process.cwd(),
       window: {
