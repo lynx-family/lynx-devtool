@@ -15,11 +15,14 @@ import { ActionTriggers } from '../support/actionTriggers';
 import { getOpenDeviceScaleFactor, resolveOpenSize } from '../support/openOptions';
 import type { InstanceRequest, InstanceResponse } from '../../../shared/instanceProtocol';
 
+import type { DesktopIntegration } from '../extensions';
+
 export interface CreateInstanceRequestHandlerOptions {
   parser: CommandParser;
   runtime: SimulatorRuntime;
   pageEnvironment: PageEnvironmentManager;
   instanceId: string;
+  integration?: DesktopIntegration;
   openDevToolSettingsWindow(): Promise<InstanceResponse>;
   focusApplication?: () => void;
   shutdownApplication(): Promise<void>;
@@ -77,7 +80,7 @@ async function handleParsedInstanceRequest(
     const parsed = options.parser.parse(request.rawArgv ?? [request.command]);
     switch (parsed.command) {
       case 'open':
-        return await openFromInstanceRequest(options, parsed);
+        return await openFromInstanceRequest(options, parsed, request.cwd);
       case 'devtool-settings':
         return await options.openDevToolSettingsWindow();
       case 'connect-devtool':
@@ -89,7 +92,10 @@ async function handleParsedInstanceRequest(
       case 'status': {
         const windowId =
           typeof parsed.options.window === 'string' ? parsed.options.window : undefined;
-        return getStatusResponse(options, windowId);
+        return {
+          ...getStatusResponse(options, windowId),
+          ...(await options.integration?.status?.()),
+        };
       }
       case 'focus':
         return await focusWindowFromRequest(options, parsed.options.window as string);
@@ -108,6 +114,8 @@ async function handleParsedInstanceRequest(
           instanceId: options.instanceId,
         };
       default:
+        if (Object.hasOwn(options.integration?.commands ?? {}, parsed.command))
+          return await options.integration!.commands![parsed.command](parsed);
         return {
           ok: false,
           code: 'COMMAND_UNSUPPORTED',
@@ -116,7 +124,7 @@ async function handleParsedInstanceRequest(
         };
     }
   } catch (error) {
-    const errorInfo = toSimulatorErrorInfo(error);
+    const errorInfo = (options.integration?.formatError ?? toSimulatorErrorInfo)(error);
     return {
       ok: false,
       code: errorInfo.code,
@@ -128,7 +136,8 @@ async function handleParsedInstanceRequest(
 
 async function openFromInstanceRequest(
   options: CreateInstanceRequestHandlerOptions,
-  parsed: ParsedCommandContext
+  parsed: ParsedCommandContext,
+  cwd = process.cwd()
 ): Promise<InstanceResponse> {
   if (typeof parsed.options.window === 'string') {
     return {
@@ -140,9 +149,6 @@ async function openFromInstanceRequest(
     };
   }
 
-  if (typeof parsed.options['connect-devtool'] === 'string') {
-    await options.runtime.devTool.connectDevTool(parsed.options['connect-devtool']);
-  }
   const sizeResult = resolveOpenSize(parsed.options, options.runtime);
   if (sizeResult.error) {
     return {
@@ -152,10 +158,15 @@ async function openFromInstanceRequest(
     };
   }
 
+  if (typeof parsed.options['connect-devtool'] === 'string') {
+    await options.runtime.devTool.connectDevTool(parsed.options['connect-devtool']);
+  }
+  const pageDefaults = await options.integration?.prepareOpen?.(parsed.options, cwd);
   const source = parsed.options['page-env'];
   const ref = await options.pageEnvironment.open({
+    ...pageDefaults,
     target: parsed.args.target as string,
-    cwd: process.cwd(),
+    cwd,
     pageEnvironment: typeof source === 'string' ? source || undefined : undefined,
     window: {
       size: sizeResult.size,

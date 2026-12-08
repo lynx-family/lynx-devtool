@@ -27,6 +27,10 @@ export function getPageEnvGuidePath(): string {
   return path.join(getSimulatorPackageRoot(), PAGE_ENV_GUIDE_PATH);
 }
 
+export function getOpenPageEnvReference(): string {
+  return `See ${getPageEnvGuidePath()} for the page-env format and examples.`;
+}
+
 export function findPackageRoot(entry: string, packageName: string): string {
   // Walk upward from entry until the filesystem root, and return the first
   // directory whose package.json name matches packageName.

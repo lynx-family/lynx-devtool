@@ -11,7 +11,10 @@ import { simulatorDistribution } from '../shared/distribution';
 
 let lynxtronCli: string | undefined;
 
-export async function launchNewInstanceAndWaitForResult(argv: string[]): Promise<CliResult> {
+export async function launchNewInstanceAndWaitForResult(
+  argv: string[],
+  timeoutMs = 15_000
+): Promise<CliResult> {
   // The app process writes its launch result here so this launcher can print it
   // and exit while the GUI process keeps running.
   const resultFile = path.join(os.tmpdir(), `lynx-simulator-${process.pid}-${Date.now()}.json`);
@@ -35,9 +38,11 @@ export async function launchNewInstanceAndWaitForResult(argv: string[]): Promise
   // the GUI process to close.
   child.unref();
 
-  const result = await waitForJsonFile(resultFile, 15000);
-  fs.rmSync(resultFile, { force: true });
-  return result;
+  try {
+    return await waitForJsonFile(resultFile, timeoutMs);
+  } finally {
+    fs.rmSync(resultFile, { force: true });
+  }
 }
 
 function getLynxtronCli(): string {

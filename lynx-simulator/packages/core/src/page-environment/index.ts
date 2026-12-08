@@ -23,6 +23,7 @@ import { createSimulatorError } from '../errors/error';
 import { SimulatorErrorCodes } from '../errors';
 
 const PAGE_ENVIRONMENT_ID_KEY = 'pageEnvironmentId';
+const REMOTE_PAGE_ENV_TIMEOUT_MS = 5_000;
 
 const MAX_JSB_MOCK_DELAY_MS = 2_147_483_647;
 
@@ -99,6 +100,8 @@ export interface PageEnvironmentManagerOptions {
 }
 
 export interface PageEnvironmentOpenOptions extends SimulatorOpenOptions {
+  /** Defaults for this page only; explicit page-env or lynxOptions global props take precedence. */
+  defaultGlobalProps?: Record<string, unknown>;
   pageEnvironment?: PageEnvironmentSource;
 }
 
@@ -151,7 +154,7 @@ async function open(
   options: PageEnvironmentOpenOptions
 ): Promise<SimulatorWindowRef> {
   assertActive(state);
-  const { pageEnvironment, ...openOptions } = options;
+  const { pageEnvironment, defaultGlobalProps, ...openOptions } = options;
   const loaded = await load(state, pageEnvironment, {
     cwd: path.resolve(openOptions.cwd ?? process.cwd()),
     target: openOptions.target,
@@ -160,11 +163,15 @@ async function open(
   });
   try {
     registerJSBHandlersWithMocks(state, loaded?.data);
+    const lynxOptions = { ...getLynxOptions(loaded?.data), ...openOptions.lynxOptions };
+    if (defaultGlobalProps) {
+      lynxOptions.globalProps = { ...defaultGlobalProps, ...lynxOptions.globalProps };
+    }
     const ref = await state.runtime.open({
       ...openOptions,
+      ...(Object.keys(lynxOptions).length > 0 ? { lynxOptions } : {}),
       ...(loaded
         ? {
-            lynxOptions: { ...getLynxOptions(loaded.data), ...openOptions.lynxOptions },
             context: { ...openOptions.context, [PAGE_ENVIRONMENT_ID_KEY]: loaded.id },
             ...(typeof loaded.data.jsb === 'function'
               ? { onJSBInvoke: createInvokeHandler(state, loaded.id, openOptions.onJSBInvoke) }
@@ -242,7 +249,9 @@ function createInvokeHandler(
   return (name, params, context) => {
     const loaded = state.environments.get(id);
     const next = () => (fallback ? fallback(name, params, context) : context.next());
-    if (typeof loaded?.data.jsb !== 'function') return next();
+    if (typeof loaded?.data.jsb !== 'function') {
+      return next();
+    }
     state.onDispatch?.('jsb-mock', { name, params, dynamic: true });
     return loaded.data.jsb(name, params, { ...loaded.context, ...context, next });
   };
@@ -405,13 +414,19 @@ async function readEnvironment(
 
 async function readSource(source: URL): Promise<string> {
   if (source.protocol === 'http:' || source.protocol === 'https:') {
+    const signal = AbortSignal.timeout(REMOTE_PAGE_ENV_TIMEOUT_MS);
     try {
-      const response = await fetch(source);
+      const response = await fetch(source, { signal });
       if (!response.ok) {
         throw new Error(`${response.status} ${response.statusText}`);
       }
       return await response.text();
     } catch (error) {
+      if (signal.aborted) {
+        throw new Error(`Download timed out after ${REMOTE_PAGE_ENV_TIMEOUT_MS / 1000} seconds.`, {
+          cause: error,
+        });
+      }
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(`Failed to download ${source}: ${message}`);
     }

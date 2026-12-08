@@ -2,7 +2,7 @@
 
 import { toSimulatorErrorInfo, type ParsedCommandContext } from '@lynx-js/lynx-simulator-core';
 
-import { dispatchSimulatorCommand } from './dispatch';
+import { dispatchSimulatorCommand } from './distributionDispatch';
 import {
   flushCliMetrics,
   recordCliInvocation,
@@ -10,14 +10,15 @@ import {
   type StartedCliMetric,
 } from './metrics/api';
 import { finish } from './output';
-import { getPageEnvGuidePath } from './package';
+import { getOpenPageEnvReference, getPageEnvGuidePath } from './package';
 import { runUpdateManager } from './update/manager';
-import { createSimulatorCommandParser } from '../shared/commands';
+import { createSimulatorCommandParser } from '../shared/distributionCommands';
 import packageJson from '../../package.json';
 
 const argv = process.argv.slice(2);
 const pageEnvGuidePath = getPageEnvGuidePath();
 const parser = createSimulatorCommandParser({ version: packageJson.version });
+parser.extendCommand('open', { reference: getOpenPageEnvReference() });
 parser.extendCommand('generate', {
   reference: `See ${pageEnvGuidePath} for page-env generation, format, and examples.`,
 });

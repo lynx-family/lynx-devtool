@@ -45,6 +45,9 @@ ESM `.js`) that exports a page environment factory, a file URL, or an HTTP(S)
 URL to a JSON file. See the
 [page environment guide](resources/page-env/README.md) for the format.
 
+Relative paths for the page target and `--page-env` are resolved from the
+directory where you run `open`, even when opening a page in an existing instance.
+
 Use help for the full CLI reference:
 
 ```bash

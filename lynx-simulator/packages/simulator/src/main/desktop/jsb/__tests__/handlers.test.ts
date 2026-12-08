@@ -14,8 +14,8 @@ import { registerApplicationJSBHandlers } from '../handlers';
 
 describe('application JSB handlers', () => {
   test('opens a page and records the opened window', async () => {
-    const { getHandler, open, writeLog } = createHandlerFixture();
-    open.mockResolvedValue({
+    const { getHandler, openPage, writeLog } = createHandlerFixture();
+    openPage.mockResolvedValue({
       id: 'win_123',
       getInfo: () => ({
         status: 'ready',
@@ -32,7 +32,7 @@ describe('application JSB handlers', () => {
         {} as JSBHandlerContext
       )
     ).resolves.toEqual({ ok: true });
-    expect(open).toHaveBeenCalledWith({
+    expect(openPage).toHaveBeenCalledWith({
       target: 'https://example.com/main.lynx.bundle',
       cwd: '/workspace',
       window: {
@@ -49,13 +49,13 @@ describe('application JSB handlers', () => {
   });
 
   test('rejects openPage without a target', async () => {
-    const { getHandler, open, writeLog } = createHandlerFixture();
+    const { getHandler, openPage, writeLog } = createHandlerFixture();
 
     await expect(getHandler('openPage')({}, {} as JSBHandlerContext)).resolves.toEqual({
       ok: false,
       message: 'openPage requires a target.',
     });
-    expect(open).not.toHaveBeenCalled();
+    expect(openPage).not.toHaveBeenCalled();
     expect(writeLog).toHaveBeenCalledWith('jsb-failed', {
       name: 'openPage',
       message: 'openPage requires a target.',
@@ -63,8 +63,8 @@ describe('application JSB handlers', () => {
   });
 
   test('returns and records errors from the opened window', async () => {
-    const { getHandler, open, writeLog } = createHandlerFixture();
-    open.mockResolvedValue({
+    const { getHandler, openPage, writeLog } = createHandlerFixture();
+    openPage.mockResolvedValue({
       id: 'win_123',
       getInfo: () => ({
         status: 'error',
@@ -146,19 +146,18 @@ describe('application JSB handlers', () => {
 
 function createHandlerFixture(): {
   getHandler: (name: string) => JSBHandler;
-  open: ReturnType<typeof vi.fn>;
+  openPage: ReturnType<typeof vi.fn>;
   connectDevTool: ReturnType<typeof vi.fn>;
   writeLog: ReturnType<typeof vi.fn>;
 } {
   const registrations: JSBHandlerRegistration[] = [];
-  const open = vi.fn();
+  const openPage = vi.fn();
   const connectDevTool = vi.fn().mockResolvedValue(undefined);
   const writeLog = vi.fn();
   const runtime = {
     registerJSBHandler(registration: JSBHandlerRegistration) {
       registrations.push(registration);
     },
-    open,
     devTool: {
       connectDevTool,
     },
@@ -167,6 +166,7 @@ function createHandlerFixture(): {
   registerApplicationJSBHandlers({
     runtime,
     cwd: '/workspace',
+    openPage,
     writeLog,
   });
 
@@ -178,7 +178,7 @@ function createHandlerFixture(): {
       }
       return registration.handler;
     },
-    open,
+    openPage,
     connectDevTool,
     writeLog,
   };

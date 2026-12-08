@@ -14,24 +14,25 @@ describe('OpenCard', () => {
 
   test('opens a visible window with the default size', async () => {
     const callbackHolder: { callback?: OpenCardCallback } = {};
-    const open = vi.fn().mockResolvedValue({
+    const openPage = vi.fn().mockResolvedValue({
       id: 'win_123',
       getInfo: () => ({ status: 'ready' }),
     });
     const writeLog = vi.fn();
-    const runtime = createRuntimeMock(open, (handler) => {
+    const runtime = createRuntimeMock((handler) => {
       callbackHolder.callback = handler ?? undefined;
     });
 
     await registerOpenCardHandler({
       runtime,
+      openPage,
       getBackgroundColor: () => '#ffffff',
       writeLog,
     });
     callbackHolder.callback?.('https://example.com/card.js');
 
     await vi.waitFor(() => {
-      expect(open).toHaveBeenCalledWith({
+      expect(openPage).toHaveBeenCalledWith({
         target: 'https://example.com/card.js',
         cwd: process.cwd(),
         window: {
@@ -47,15 +48,16 @@ describe('OpenCard', () => {
 
   test('records asynchronous open failures', async () => {
     const callbackHolder: { callback?: OpenCardCallback } = {};
-    const open = vi.fn().mockRejectedValue(new Error('open failed'));
+    const openPage = vi.fn().mockRejectedValue(new Error('open failed'));
     const writeLog = vi.fn();
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const runtime = createRuntimeMock(open, (handler) => {
+    const runtime = createRuntimeMock((handler) => {
       callbackHolder.callback = handler ?? undefined;
     });
 
     await registerOpenCardHandler({
       runtime,
+      openPage,
       getBackgroundColor: () => '#ffffff',
       writeLog,
     });
@@ -74,7 +76,7 @@ describe('OpenCard', () => {
 
   test('preserves errors returned by the opened window', async () => {
     const callbackHolder: { callback?: OpenCardCallback } = {};
-    const open = vi.fn().mockResolvedValue({
+    const openPage = vi.fn().mockResolvedValue({
       id: 'win_123',
       getInfo: () => ({
         status: 'error',
@@ -87,12 +89,13 @@ describe('OpenCard', () => {
     });
     const writeLog = vi.fn();
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const runtime = createRuntimeMock(open, (handler) => {
+    const runtime = createRuntimeMock((handler) => {
       callbackHolder.callback = handler ?? undefined;
     });
 
     await registerOpenCardHandler({
       runtime,
+      openPage,
       getBackgroundColor: () => '#ffffff',
       writeLog,
     });
@@ -110,11 +113,9 @@ describe('OpenCard', () => {
 });
 
 function createRuntimeMock(
-  open: ReturnType<typeof vi.fn>,
   setCallback: (callback: OpenCardCallback | null) => void
 ): SimulatorRuntime {
   return {
-    open,
     devTool: {
       setOpenCardCallback: async (callback: OpenCardCallback | null) => {
         setCallback(callback);
