@@ -26,8 +26,11 @@ export function createDesktopJSBHandlers(_runtime: SimulatorRuntime): JSBHandler
 
 export interface DesktopExtensionContext {
   runtime: SimulatorRuntime;
+  homeTarget: string;
   getInstanceId(): string | undefined;
   ensureInstance(): Promise<unknown>;
+  getTheme(): 'light' | 'dark';
+  getBackgroundColor(): string;
 }
 
 type CommandResponse = { ok: boolean; [key: string]: unknown };
@@ -44,6 +47,8 @@ export interface DesktopIntegration {
     (parsed: ParsedCommandContext, standalone?: boolean) => Promise<CommandResponse>
   >;
   formatError?(error: unknown): { code: string; message: string };
+  settingsMenu?: { label: string; click(): void }[];
+  syncTheme?(): void;
   beforeShutdown?(): void;
   dispose?(): void;
 }

@@ -74,8 +74,11 @@ const WindowTypes = {
 
 const integration = createDesktopIntegration({
   runtime,
+  homeTarget: LYNX_BUNDLE_PATH,
   getInstanceId: () => instanceServer?.record.instanceId,
   ensureInstance: ensureInstanceServer,
+  getTheme: getAppTheme,
+  getBackgroundColor: getAppWindowBackgroundColor,
 });
 
 process.on('uncaughtExceptionMonitor', (error) => {
@@ -459,6 +462,7 @@ function applyAppTheme(theme: AppTheme): void {
   setAppTheme(theme);
   setAllWindowBackgroundColor(getAppWindowBackgroundColor());
   syncHomeTheme();
+  integration.syncTheme?.();
   updateApplicationMenu();
   recordInstanceEvent('theme-change-applied', {
     theme,
@@ -468,6 +472,7 @@ function applyAppTheme(theme: AppTheme): void {
 function updateApplicationMenu(): void {
   setupApplicationMenu({
     theme: getAppTheme(),
+    extraSettings: integration.settingsMenu,
     getWindowInfo: (focusedWindow) => {
       if (!instanceServer) {
         return undefined;

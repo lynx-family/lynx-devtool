@@ -24,6 +24,7 @@ export function setupApplicationMenu(options: {
   theme: AppTheme;
   getWindowInfo: (focusedWindow: lynxtron.BaseWindow | undefined) => WindowMenuInfo | undefined;
   onOpenDevToolSettings: () => void;
+  extraSettings?: { label: string; click(): void }[];
   onSetTheme: (theme: AppTheme) => void;
 }): void {
   const menu = Menu.buildFromTemplate([
@@ -32,6 +33,7 @@ export function setupApplicationMenu(options: {
     {
       label: 'Settings',
       submenu: [
+        ...(options.extraSettings ?? []),
         {
           label: 'DevTool Settings...',
           accelerator: 'CommandOrControl+,',
