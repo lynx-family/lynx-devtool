@@ -12,6 +12,7 @@ import path from 'path';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootPath = process.cwd();
+const isProduction = process.env.NODE_ENV === 'production';
 console.log('rootPath: ', path.resolve(rootPath, './src/assets'));
 export default defineConfig({
   server: {
@@ -46,7 +47,10 @@ export default defineConfig({
         },
       },
       output: {
-        assetPrefix: new URL('./dist/desktop/', pathToFileURL(__dirname + path.sep)).toString(),
+        assetPrefix: isProduction
+          ? undefined
+          : new URL('./dist/desktop/', pathToFileURL(__dirname + path.sep)).toString(),
+        sourceMap: isProduction ? { js: false } : undefined,
         distPath: {
           root: './output/bundle/lynx',
         },
