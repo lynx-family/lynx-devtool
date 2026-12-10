@@ -5,6 +5,9 @@
   "globalProps": {
     "theme": "light"
   },
+  "jsbContext": {
+    "userName": "Alex"
+  },
   "jsb": {
     "bridge": [
       {

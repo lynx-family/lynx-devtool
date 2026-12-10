@@ -37,6 +37,8 @@ export interface CommandOptionDefinition {
   aliases?: string[];
   type?: CommandValueType;
   required?: boolean;
+  /** When true, supplied values are returned as an array in command-line order. */
+  repeatable?: boolean;
   requires?: string | string[];
   conflictsWith?: string | string[];
   description?: string;

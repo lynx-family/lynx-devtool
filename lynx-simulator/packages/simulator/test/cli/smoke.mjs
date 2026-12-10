@@ -32,6 +32,14 @@ test('prints version without starting the app', () => {
   assert.equal(runCli(['-v']), version);
 });
 
+test('rejects startup extensions on an existing instance before IPC', () => {
+  for (const option of ['--jsb', '--native-extension']) {
+    const result = runCliFailure(['open', 'template.js', '--instance', 'unused', option, 'pkg']);
+    assert.equal(result.code, 'COMMAND_OPTION_CONFLICT');
+    assert.equal(result.message, `--instance cannot be used with ${option}.`);
+  }
+});
+
 test('lists built-in devices without starting the app', () => {
   const output = runCli(['devices']);
   assert.match(output, /iphone-15/);

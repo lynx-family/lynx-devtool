@@ -34,6 +34,8 @@ a JavaScript module as shown below.
 ## JSON format
 
 - Use `templateData` and `globalProps` to provide the corresponding Lynx data.
+- Use `jsbContext` to pass data to a JSB extension supplied with `--jsb`.
+  The extension defines which fields it accepts.
 - `jsb.bridge` contains mocks for calls made through `NativeModules.bridge.call`.
   - Each mock requires `name` and `result`; `params` is optional.
   - Set `delayMs` to a non-negative integer to delay the mock result by that

@@ -11,6 +11,8 @@ export default async ({ target }) => {
     // data from a file or API before returning their objects.
     templateData: async () => ({ title: '测试页面', target }),
     globalProps: async () => ({ theme: 'light' }),
+    // A JSB extension's handler(params, { context }) can read context.userName.
+    jsbContext: { userName: 'Alex' },
     jsb: async (name, params, { window, next }) => {
       // window identifies the page making this bridge call.
       if (name === 'example.echo') {

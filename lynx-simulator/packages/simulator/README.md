@@ -55,6 +55,20 @@ lynx-simulator --help
 lynx-simulator help open
 ```
 
+Open a page with extension packages:
+
+```bash
+lynx-simulator open <target> --jsb <jsb-package> --native-extension <native-package>
+```
+
+Both options accept an npm package name or a `.tgz` archive (local path or HTTPS URL).
+
+```bash
+lynx-simulator open ./template.js --jsb @example/jsb-handlers --native-extension ./extension.tgz
+```
+
+JSB packages must export `createJSBHandlers()`. Native extensions must export `setUp()`.
+
 ## Update notifications
 
 When an interactive command finds a newer published version, it prints an

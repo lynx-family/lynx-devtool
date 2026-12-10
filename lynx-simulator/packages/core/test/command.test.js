@@ -495,3 +495,28 @@ function catchError(action) {
   }
   assert.fail('Expected action to throw.');
 }
+
+test('parses extension packages as built-in open options', () => {
+  const parser = createCommandParser();
+  const args = ['open', 'page', '--jsb', 'first', '--native-extension=native', '--jsb', 'second'];
+  assert.deepEqual(parser.parse(args).options, {
+    jsb: ['first', 'second'],
+    'native-extension': ['native'],
+  });
+});
+
+test('collects repeatable option values in order across aliases', () => {
+  const parser = createCommandParser();
+  parser.extendCommand('open', { options: [{ name: 'tag', aliases: ['t'], repeatable: true }] });
+  const args = ['open', 'page', '--tag=a', '-t', 'b', '--tag', 'a', '--dpr=1', '--dpr=2'];
+  assert.deepEqual(parser.parse(args).options, { tag: ['a', 'b', 'a'], dpr: 2 });
+  assert.throws(() => parser.parse([...args, '--tag']), /requires a value/);
+});
+
+test('validates each occurrence of a single-value option', () => {
+  const parser = createCommandParser();
+  assert.throws(
+    () => parser.parse(['open', 'page', '--dpr=abc', '--dpr=2']),
+    /--dpr must be a number/
+  );
+});

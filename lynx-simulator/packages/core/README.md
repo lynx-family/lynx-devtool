@@ -48,7 +48,7 @@ const page = await environments.open({
 ```
 
 `pageEnvironment` accepts an object, a local path, a file URL, or an HTTP(S)
-URL. Its optional fields are `templateData`, `globalProps`, and `jsb.bridge`.
+URL. Its optional fields are `templateData`, `globalProps`, `jsbContext`, and `jsb.bridge`.
 Each bridge mock requires `name` and `result`, with optional `params` and
 `delayMs`. Objects use partial parameter matching; arrays match by length and
 order. Parameterized rules take priority over same-name fallback rules.

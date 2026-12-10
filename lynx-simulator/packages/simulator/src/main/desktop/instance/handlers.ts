@@ -16,9 +16,12 @@ import { getOpenDeviceScaleFactor, resolveOpenSize } from '../support/openOption
 import type { InstanceRequest, InstanceResponse } from '../../../shared/instanceProtocol';
 
 import type { DesktopIntegration } from '../extensions';
+import type { PreparedExtensions } from '../../../shared/extensions';
 
 export interface CreateInstanceRequestHandlerOptions {
   parser: CommandParser;
+  lynxtronVersion?: string;
+  extensions?: PreparedExtensions;
   runtime: SimulatorRuntime;
   pageEnvironment: PageEnvironmentManager;
   instanceId: string;
@@ -209,11 +212,17 @@ function getStatusResponse(
     };
   }
 
+  const { extensions } = options;
   return {
     ok: true,
     instanceId: options.instanceId,
     pid: process.pid,
     windows: options.runtime.listWindows(),
+    lynxtronVersion: options.lynxtronVersion,
+    ...(extensions && {
+      jsb: extensions.jsb.map(({ name, version }) => `${name}@${version}`),
+      nativeExtensions: extensions.native.map(({ name, version }) => `${name}@${version}`),
+    }),
   };
 }
 

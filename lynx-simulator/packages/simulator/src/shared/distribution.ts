@@ -14,6 +14,8 @@ export interface SimulatorDistribution {
   packageName: string;
   // Package that provides the Lynxtron host binary started by the CLI.
   lynxtronPackage: string;
+  // Core SDK supplied to extension packages as a peer.
+  corePackage: string;
   // Command shown when a newer version is available.
   updateCommand: string;
   links: {
@@ -28,6 +30,7 @@ export interface SimulatorDistribution {
 export const simulatorDistribution: SimulatorDistribution = {
   packageName: '@lynx-js/lynx-simulator',
   lynxtronPackage: '@lynx-js/lynxtron',
+  corePackage: '@lynx-js/lynx-simulator-core',
   updateCommand: 'npm install -g @lynx-js/lynx-simulator@latest',
   links: {
     documentation: 'https://github.com/lynx-family/lynx-devtool/tree/main/lynx-simulator',
