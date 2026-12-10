@@ -28,6 +28,8 @@ const REMOTE_PAGE_ENV_TIMEOUT_MS = 5_000;
 const MAX_JSB_MOCK_DELAY_MS = 2_147_483_647;
 
 export interface PageEnvironment {
+  /** Data passed to JSB handlers. */
+  jsbContext?: Record<string, unknown>;
   templateData?: Record<string, unknown>;
   globalProps?: Record<string, unknown>;
   jsb?: { bridge?: BridgeMock[] } | PageEnvironmentJSBHandler;
@@ -172,7 +174,11 @@ async function open(
       ...(Object.keys(lynxOptions).length > 0 ? { lynxOptions } : {}),
       ...(loaded
         ? {
-            context: { ...openOptions.context, [PAGE_ENVIRONMENT_ID_KEY]: loaded.id },
+            context: {
+              ...loaded.data.jsbContext,
+              ...openOptions.context,
+              [PAGE_ENVIRONMENT_ID_KEY]: loaded.id,
+            },
             ...(typeof loaded.data.jsb === 'function'
               ? { onJSBInvoke: createInvokeHandler(state, loaded.id, openOptions.onJSBInvoke) }
               : {}),
@@ -479,6 +485,9 @@ function validatePageEnvironment(pageEnvironment: PageEnvironment): void {
     typeof pageEnvironment.fetchResource !== 'function'
   ) {
     throw new Error('pageEnvironment.fetchResource must be a function.');
+  }
+  if (pageEnvironment.jsbContext !== undefined && !isRecord(pageEnvironment.jsbContext)) {
+    throw new Error('pageEnvironment.jsbContext must be an object.');
   }
   const jsb = pageEnvironment.jsb;
   if (jsb !== undefined && typeof jsb !== 'function' && !isRecord(jsb)) {

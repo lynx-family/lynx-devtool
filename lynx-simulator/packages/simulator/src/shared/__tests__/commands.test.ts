@@ -233,7 +233,7 @@ describe('createSimulatorCommandParser', () => {
     });
 
     expect(parser.getHelp('open')).toContain(
-      '--instance: <string>; optional; Open the page in an existing simulator instance.'
+      '--instance: <string>; optional; conflicts with --jsb, --native-extension; Open the page in an existing simulator instance.'
     );
     expect(parser.getHelp('open')).toContain(
       '--page-env: <string>; optional; Provide Lynx page data and JSB mocks using page-env JSON from an HTTP(S) URL, file URL, or local path. Run "lynx-simulator help generate" for generation guidance.'

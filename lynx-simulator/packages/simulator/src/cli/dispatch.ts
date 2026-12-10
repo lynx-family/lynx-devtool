@@ -2,6 +2,7 @@ import type { CommandParser, ParsedCommandContext } from '@lynx-js/lynx-simulato
 
 import { getAllInstanceStatuses, quitAllInstances, sendInstanceCommand } from './instance';
 import { launchNewInstanceAndWaitForResult } from './launch';
+import { prepareExtensions } from './extensions/prepare';
 import { getDevicesResult } from './local/devices';
 import { getHelpResult, getVersionResult } from './local/help';
 import { clearLogsCommand } from './local/logs';
@@ -63,6 +64,10 @@ async function dispatchCommandWithoutInstance(
         code: 'QUIT_TARGET_REQUIRED',
         message: '--instance or --all is required.',
       };
+    case 'open':
+      return launchNewInstanceAndWaitForResult(rawArgv, {
+        extensions: await prepareExtensions(parsed.options),
+      });
     default:
       // App commands without --instance start a new simulator app process.
       return launchNewInstanceAndWaitForResult(rawArgv);

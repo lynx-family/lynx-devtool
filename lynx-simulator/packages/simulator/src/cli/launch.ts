@@ -1,9 +1,11 @@
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 
+import type { PreparedExtensions } from '../shared/extensions';
 import { cleanupStaleInstances } from './instance';
 import type { CliResult } from './output';
 import { findPackageRoot, getSimulatorPackageRoot } from './package';
@@ -13,30 +15,41 @@ let lynxtronCli: string | undefined;
 
 export async function launchNewInstanceAndWaitForResult(
   argv: string[],
-  timeoutMs = 15_000
+  { timeoutMs = 15_000, extensions }: { timeoutMs?: number; extensions?: PreparedExtensions } = {}
 ): Promise<CliResult> {
   // The app process writes its launch result here so this launcher can print it
   // and exit while the GUI process keeps running.
   const resultFile = path.join(os.tmpdir(), `lynx-simulator-${process.pid}-${Date.now()}.json`);
-  cleanupStaleInstances();
+  try {
+    cleanupStaleInstances();
 
-  const appEntry = getAppEntry();
-  const child = spawn(process.execPath, [getLynxtronCli(), appEntry, '--', ...argv], {
-    // Start the GUI app as an independent process.
-    detached: true,
-    env: {
-      ...process.env,
-      // Tell the app where to write the first launch command result.
-      LYNX_SIMULATOR_RESULT_FILE: resultFile,
-    },
-    // Do not print child process stdout/stderr in this CLI process.
-    stdio: 'ignore',
-    // Do not hide the GUI app window on Windows.
-    windowsHide: false,
-  });
-  // Let this launcher exit after reading the result file instead of waiting for
-  // the GUI process to close.
-  child.unref();
+    const appEntry = getAppEntry();
+    const args = [getLynxtronCli(), appEntry, '--', ...argv];
+    if (extensions?.temporary)
+      args.unshift('--require', path.join(extensions.directory, 'cleanup.cjs'));
+    const child = spawn(process.execPath, args, {
+      // Start the GUI app as an independent process.
+      detached: true,
+      env: {
+        ...process.env,
+        LYNX_SIMULATOR_EXTENSIONS: extensions ? JSON.stringify(extensions) : undefined,
+        // Tell the app where to write the first launch command result.
+        LYNX_SIMULATOR_RESULT_FILE: resultFile,
+      },
+      // Do not print child process stdout/stderr in this CLI process.
+      stdio: 'ignore',
+      // Hide the Node launcher's console while it starts Lynxtron.
+      windowsHide: true,
+    });
+    // Let this launcher exit after reading the result file instead of waiting for
+    // the GUI process to close.
+    await once(child, 'spawn');
+    child.unref();
+  } catch (error) {
+    if (extensions?.temporary)
+      await fs.promises.rm(extensions.directory, { recursive: true, force: true });
+    throw error;
+  }
 
   try {
     return await waitForJsonFile(resultFile, timeoutMs);

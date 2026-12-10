@@ -69,7 +69,10 @@
     "jsdom": "^26.1.0",
     "typescript": "~5.9.3",
     "vite-node": "^3.2.4",
-    "vitest": "^3.2.4"
+    "vitest": "^3.2.4",
+    "@types/npm-package-arg": "^6.1.4",
+    "@types/proper-lockfile": "^4.1.4",
+    "@types/semver": "^7.8.0"
   },
   "engines": {
     "node": ">=22"
@@ -79,6 +82,10 @@
   },
   "dependencies": {
     "@lynx-js/lynx-simulator-core": "0.0.10",
-    "@lynx-js/lynxtron": "0.0.31"
+    "@lynx-js/lynxtron": "0.0.31",
+    "npm-package-arg": "^12.0.2",
+    "proper-lockfile": "^4.1.2",
+    "semver": "^7.8.6",
+    "tar": "^7.5.22"
   }
 }

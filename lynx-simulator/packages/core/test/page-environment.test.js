@@ -32,6 +32,17 @@ afterEach(() => {
 });
 
 describe('page environment', () => {
+  test('passes the calling page context to shared handlers', async () => {
+    configure({
+      realHandlers: [{ name: 'readValue', handler: (_, { context }) => context.value }],
+    });
+    const first = await openEnvironment({ jsbContext: { value: { id: 1 } } });
+    const second = await openEnvironment({ jsbContext: { value: { id: 2 } } });
+    assert.deepEqual(await runtime.callJSB('readValue', {}, second), { id: 2 });
+    assert.deepEqual(await runtime.callJSB('readValue', {}, first), { id: 1 });
+    await assert.rejects(openEnvironment({ jsbContext: [] }), /jsbContext must be an object/);
+  });
+
   test('loads template data and global props from options', async () => {
     const page = await openEnvironment({
       templateData: { userId: '123' },
@@ -56,8 +67,8 @@ describe('page environment', () => {
         bridge: [
           {
             name: 'x.request',
-            params: { url: '/cards', data: { tab: 'ApplyList' } },
-            result: { data: { cards: ['a'] } },
+            params: { url: '/items', data: { group: 'a' } },
+            result: { data: { items: ['a'] } },
           },
           { name: 'x.request', result: { data: { fallback: true } } },
           {
@@ -72,10 +83,10 @@ describe('page environment', () => {
     assert.deepEqual(
       await runtime.callJSB(
         'x.request',
-        { url: '/cards', data: { tab: 'ApplyList', extra: true } },
+        { url: '/items', data: { group: 'a', extra: true } },
         page
       ),
-      { data: { cards: ['a'] } }
+      { data: { items: ['a'] } }
     );
     assert.deepEqual(await runtime.callJSB('x.request', { url: '/other' }, page), {
       data: { fallback: true },

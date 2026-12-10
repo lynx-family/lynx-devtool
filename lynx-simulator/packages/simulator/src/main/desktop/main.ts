@@ -11,6 +11,7 @@ import {
   toSimulatorErrorInfo,
   type ParsedCommandContext,
   type WindowId,
+  type PageEnvironmentManager,
 } from '@lynx-js/lynx-simulator-core';
 import { showApplicationErrorMessage, showErrorInfo } from './application/errors';
 import { setupApplicationMenu } from './application/menu';
@@ -23,6 +24,8 @@ import {
   createDesktopJSBHandlers,
   setupDesktopExtensions,
 } from './extensions';
+import { loadExtensions } from './jsb/extensions';
+import type { PreparedExtensions } from '../../shared/extensions';
 import { startInstanceIpcServer, type InstanceIpcServer } from './instance/ipc';
 import { createInstanceRequestHandler } from './instance/handlers';
 import { createInstanceId } from '../../shared/instanceRegistry';
@@ -101,11 +104,8 @@ process.on('unhandledRejection', (reason) => {
   );
 });
 
-const pageEnvironment = createPageEnvironmentManager({
-  runtime,
-  onDispatch: recordInstanceEvent,
-  realHandlers: integration.realHandlers ?? createDesktopJSBHandlers(runtime),
-});
+let pageEnvironment: PageEnvironmentManager;
+let extensions: PreparedExtensions | undefined;
 const openPage: typeof runtime.open = async (options) => {
   if (!integration.prepareOpen) return runtime.open(options);
   const pageDefaults = await integration.prepareOpen();
@@ -160,6 +160,15 @@ app.on('before-quit', (event) => {
 
 app.whenReady().then(async () => {
   try {
+    const configured = process.env.LYNX_SIMULATOR_EXTENSIONS;
+    extensions = configured ? JSON.parse(configured) : undefined;
+    const handlers = integration.realHandlers ?? createDesktopJSBHandlers(runtime);
+    const additionalHandlers = extensions ? await loadExtensions(extensions, runtime) : [];
+    pageEnvironment = createPageEnvironmentManager({
+      runtime,
+      realHandlers: [...handlers, ...additionalHandlers],
+      onDispatch: recordInstanceEvent,
+    });
     setupApplicationIdentity();
     updateApplicationMenu();
     await executeLaunchCommand(getCommandArgv(process.argv));
@@ -599,6 +608,8 @@ async function ensureInstanceServer(): Promise<InstanceIpcServer> {
       instanceId,
       handleRequest: createInstanceRequestHandler({
         parser,
+        lynxtronVersion,
+        extensions,
         runtime,
         pageEnvironment,
         instanceId,
@@ -643,7 +654,7 @@ async function shutdownApplication(): Promise<void> {
   await closeInstanceServer();
   await runtime.dispose();
   integration.dispose?.();
-  pageEnvironment.dispose();
+  pageEnvironment?.dispose();
 
   applicationState = 'quit-allowed';
   recordInstanceEvent('shutdown-ready', { instanceId }, instanceId);

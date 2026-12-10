@@ -85,6 +85,20 @@ class CommandParserImpl implements CommandParser {
             description: 'Device pixel ratio. Only affects windowless rendering.',
           },
           {
+            name: 'jsb',
+            type: 'string',
+            repeatable: true,
+            description:
+              'Load a JSB handler package by npm name or from a .tgz archive (local path or HTTPS URL). Repeat to specify additional packages.',
+          },
+          {
+            name: 'native-extension',
+            type: 'string',
+            repeatable: true,
+            description:
+              'Load a native extension package by npm name or from a .tgz archive (local path or HTTPS URL). Repeat to specify additional packages.',
+          },
+          {
             name: 'connect-devtool',
             type: 'string',
             description: 'Connect to a remote Lynx DevTool before opening.',
@@ -358,10 +372,10 @@ function hasHelpAlias(commands: Map<string, CommandDefinition>, args: string[]):
 
 function parseTokens(tokens: string[]): {
   positional: string[];
-  options: Record<string, RawOptionValue>;
+  options: [string, RawOptionValue][];
 } {
   const positional: string[] = [];
-  const options: Record<string, RawOptionValue> = {};
+  const options: [string, RawOptionValue][] = [];
 
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index];
@@ -374,7 +388,7 @@ function parseTokens(tokens: string[]): {
     const optionPrefixLength = token.startsWith('--') ? 2 : 1;
     const equalIndex = token.indexOf('=');
     if (equalIndex > optionPrefixLength) {
-      options[token.slice(optionPrefixLength, equalIndex)] = token.slice(equalIndex + 1);
+      options.push([token.slice(optionPrefixLength, equalIndex), token.slice(equalIndex + 1)]);
       continue;
     }
 
@@ -383,11 +397,11 @@ function parseTokens(tokens: string[]): {
     // For option values, use the stricter option-token check so values like -123
     // can still be consumed by the previous option.
     if (!next || isOptionToken(next)) {
-      options[name] = true;
+      options.push([name, true]);
       continue;
     }
 
-    options[name] = next;
+    options.push([name, next]);
     index += 1;
   }
 
@@ -429,11 +443,11 @@ function parseArguments(
 
 function parseOptions(
   definitions: CommandOptionDefinition[],
-  rawOptions: Record<string, RawOptionValue>
+  rawOptions: [string, RawOptionValue][]
 ): Record<string, unknown> {
   const options: Record<string, unknown> = {};
   const { definitionMap, aliasMap } = createOptionLookup(definitions);
-  for (const [name, value] of Object.entries(rawOptions)) {
+  for (const [name, value] of rawOptions) {
     const normalizedOptionName = aliasMap.get(name) ?? name;
     const definition = definitionMap.get(normalizedOptionName);
     if (!definition) {
@@ -441,11 +455,13 @@ function parseOptions(
         option: name,
       });
     }
-    options[normalizedOptionName] = parseValue(
-      value,
-      definition.type ?? 'string',
-      `--${normalizedOptionName}`
-    );
+    const parsedValue = parseValue(value, definition.type ?? 'string', `--${normalizedOptionName}`);
+    const previous = options[normalizedOptionName];
+    if (definition.repeatable && Array.isArray(previous)) {
+      previous.push(parsedValue);
+    } else {
+      options[normalizedOptionName] = definition.repeatable ? [parsedValue] : parsedValue;
+    }
   }
 
   validateOptionRelations(definitionMap, options);

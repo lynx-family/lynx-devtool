@@ -9,6 +9,9 @@
     "globalProps": {
       "type": "object"
     },
+    "jsbContext": {
+      "type": "object"
+    },
     "jsb": {
       "type": "object",
       "properties": {

@@ -23,6 +23,7 @@ function registerSimulatorCommands(commandParser: CommandParser): void {
     options: [
       {
         ...createInstanceOption(false),
+        conflictsWith: ['jsb', 'native-extension'],
         description: 'Open the page in an existing simulator instance.',
       },
       {
