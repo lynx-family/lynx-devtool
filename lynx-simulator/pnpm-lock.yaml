@@ -29,7 +29,7 @@ importers:
   packages/simulator:
     dependencies:
       '@lynx-js/lynx-simulator-core':
-        specifier: 0.0.10
+        specifier: 0.0.11
         version: link:../core
       '@lynx-js/lynxtron':
         specifier: 0.0.31

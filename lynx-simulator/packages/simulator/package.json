@@ -1,6 +1,6 @@
 {
   "name": "@lynx-js/lynx-simulator",
-  "version": "0.0.12",
+  "version": "0.0.13",
   "description": "Lynx desktop simulator application and CLI built with Lynxtron.",
   "license": "Apache-2.0",
   "author": "The Lynx Authors",
@@ -81,7 +81,7 @@
     "lynx-simulator": "./bin/lynx-simulator.js"
   },
   "dependencies": {
-    "@lynx-js/lynx-simulator-core": "0.0.10",
+    "@lynx-js/lynx-simulator-core": "0.0.11",
     "@lynx-js/lynxtron": "0.0.31",
     "npm-package-arg": "^12.0.2",
     "proper-lockfile": "^4.1.2",
