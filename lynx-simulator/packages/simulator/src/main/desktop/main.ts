@@ -76,13 +76,10 @@ const WindowTypes = {
   DevToolSettings: 'devtool-settings',
 } as const;
 
-// Capability queries include JSB handlers from the distribution and --jsb packages.
-// They exclude internal handlers (openPage, connectDevTool) and methods defined
-// only by page mocks.
-const realHandlers: JSBHandlerRegistration[] = [];
+let additionalHandlers: JSBHandlerRegistration[] = [];
 const integration = createDesktopIntegration({
   runtime,
-  hasJSBMethod: (name) => realHandlers.some((handler) => handler.name === name),
+  hasJSBMethod: (name) => additionalHandlers.some((handler) => handler.name === name),
   homeTarget: LYNX_BUNDLE_PATH,
   getInstanceId: () => instanceServer?.record.instanceId,
   ensureInstance: ensureInstanceServer,
@@ -169,11 +166,10 @@ app.whenReady().then(async () => {
     const configured = process.env.LYNX_SIMULATOR_EXTENSIONS;
     extensions = configured ? JSON.parse(configured) : undefined;
     const handlers = integration.realHandlers ?? createDesktopJSBHandlers(runtime);
-    const additionalHandlers = extensions ? await loadExtensions(extensions, runtime) : [];
-    realHandlers.push(...handlers, ...additionalHandlers);
+    if (extensions) additionalHandlers = await loadExtensions(extensions, runtime);
     pageEnvironment = createPageEnvironmentManager({
       runtime,
-      realHandlers,
+      realHandlers: [...handlers, ...additionalHandlers],
       onDispatch: recordInstanceEvent,
     });
     setupApplicationIdentity();

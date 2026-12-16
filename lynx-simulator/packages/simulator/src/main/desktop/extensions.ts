@@ -26,7 +26,7 @@ export function createDesktopJSBHandlers(_runtime: SimulatorRuntime): JSBHandler
 
 export interface DesktopExtensionContext {
   runtime: SimulatorRuntime;
-  /** Check whether the distribution or a loaded JSB extension provides this method. */
+  /** Check whether a loaded JSB extension provides this method. */
   hasJSBMethod(name: string): boolean;
   homeTarget: string;
   getInstanceId(): string | undefined;
