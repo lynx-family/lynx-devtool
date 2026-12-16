@@ -40,6 +40,7 @@ type LynxWindow = Lynxtron.LynxWindow;
 
 interface ResolvedSimulatorRuntimeOptions {
   size: SimulatorSize;
+  resolveTarget?: SimulatorRuntimeOptions['resolveTarget'];
   onJSBError?: JSBErrorHandler;
 }
 
@@ -155,6 +156,7 @@ class SimulatorRuntimeImpl implements SimulatorRuntime {
   constructor(options: SimulatorRuntimeOptions) {
     this.#options = {
       size: options.size ?? DEFAULT_SIZE,
+      resolveTarget: options.resolveTarget,
       onJSBError: options.onJSBError,
     };
     // Use a function so Lynxtron is loaded only when a DevTool API is called.
@@ -192,7 +194,11 @@ class SimulatorRuntimeImpl implements SimulatorRuntime {
       );
     }
 
-    const loadTargetInfo = resolveLoadTarget(options.target, options.cwd ?? process.cwd());
+    const loadTargetInfo = resolveLoadTarget(
+      options.target,
+      options.cwd,
+      this.#options.resolveTarget
+    );
 
     const size = options.window?.size ?? this.#options.size ?? DEFAULT_SIZE;
     validateSize(size, 'runtime.open');

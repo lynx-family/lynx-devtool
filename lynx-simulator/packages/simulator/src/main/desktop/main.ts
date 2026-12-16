@@ -23,6 +23,7 @@ import { registerApplicationJSBHandlers } from './jsb/handlers';
 import {
   createDesktopIntegration,
   createDesktopJSBHandlers,
+  resolveTarget,
   setupDesktopExtensions,
 } from './extensions';
 import { loadExtensions } from './jsb/extensions';
@@ -58,6 +59,7 @@ const runtime = createSimulatorRuntime({
     width: 390,
     height: 844,
   },
+  resolveTarget,
   onJSBError: (error) => {
     return {
       ok: false,

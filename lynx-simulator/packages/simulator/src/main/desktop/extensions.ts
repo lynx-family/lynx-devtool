@@ -12,12 +12,16 @@
 import type {
   JSBHandlerRegistration,
   SimulatorRuntime,
+  SimulatorRuntimeOptions,
   ParsedCommandContext,
   PageEnvironmentOpenOptions,
 } from '@lynx-js/lynx-simulator-core';
 
 // Runs once when the desktop main process starts, before the runtime exists.
 export function setupDesktopExtensions(): void {}
+
+// Distributions can resolve additional target protocols before loading a page.
+export const resolveTarget: SimulatorRuntimeOptions['resolveTarget'] = undefined;
 
 // Returns the real JSB handlers used when a page environment has no mock.
 export function createDesktopJSBHandlers(_runtime: SimulatorRuntime): JSBHandlerRegistration[] {
