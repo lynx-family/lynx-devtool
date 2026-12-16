@@ -126,6 +126,34 @@ test('validates open target before loading Lynxtron', async () => {
   );
 });
 
+test('rejects unresolved targets and non-HTTP resolver results before opening a window', async () => {
+  const target = 'demo://page';
+  for (const result of [undefined, 'relative/path', 'file:///tmp/main.js', target]) {
+    const runtime = createSimulatorRuntime({ resolveTarget: () => result });
+    await assert.rejects(runtime.open({ target }), {
+      code: SimulatorErrorCodes.RuntimeInvalidTarget,
+      details: { target },
+    });
+    assert.deepEqual(runtime.listWindows(), []);
+  }
+});
+
+test('preserves the original target and cause when the resolver throws', async () => {
+  const target = 'demo://page';
+  const cause = new Error('invalid route');
+  const runtime = createSimulatorRuntime({
+    resolveTarget() {
+      throw cause;
+    },
+  });
+  await assert.rejects(runtime.open({ target }), (error) => {
+    assert.equal(error.code, SimulatorErrorCodes.RuntimeInvalidTarget);
+    assert.equal(error.details.target, target);
+    assert.equal(error.cause, cause);
+    return true;
+  });
+});
+
 test('accepts Lynx Recorder replay targets', async () => {
   const runtime = createSimulatorRuntime();
 

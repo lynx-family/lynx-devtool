@@ -4,6 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import path from 'node:path';
 import { after, afterEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -26,8 +27,8 @@ afterEach(async () => {
   assert.equal(handlers.size, 0, 'Core must release its protocol registrations');
 });
 
-function createRuntime() {
-  const runtime = createSimulatorRuntime();
+function createRuntime(options) {
+  const runtime = createSimulatorRuntime(options);
   runtimes.push(runtime);
   return runtime;
 }
@@ -36,6 +37,46 @@ const target = 'https://example.com/main.lynx.bundle';
 function request(windowId, scheme = 'https') {
   return { windowId, scheme, resourceType: 'Image', url: `${scheme}://example.com/cover.png` };
 }
+
+test('loads a resolved URL while keeping each original target for windows and JSB', async () => {
+  const runtime = createRuntime({
+    resolveTarget: (input) => new URL(input).searchParams.get('src') ?? undefined,
+  });
+  runtime.registerJSBHandler({ name: 'test.target', handler: (_, { window }) => window.target });
+  const inputs = ['first', 'second'].map(
+    (id) => `demo://page?id=${id}&src=${encodeURIComponent(target)}`
+  );
+  const pages = await Promise.all(inputs.map((input) => runtime.open({ target: input })));
+  for (const [index, page] of pages.entries()) {
+    const native = page.getLynxWindow();
+    assert.deepEqual(native.loads, [{ kind: 'url', target }]);
+    assert.equal(page.getInfo().target, inputs[index]);
+    const reply = await new Promise((sendReply) =>
+      native.emit('-lynx-invoke', { sendReply }, 'test.target', {})
+    );
+    assert.equal(reply, inputs[index]);
+  }
+});
+
+test('never calls the resolver for built-in targets, including Recorder replay', async () => {
+  const runtime = createRuntime({ resolveTarget: () => assert.fail('unexpected resolver call') });
+  const replay = 'sslocal://arkview?url=https%3A%2F%2Fexample.com%2Freplay.json';
+  for (const url of [target, 'http://example.com/main.js', replay]) {
+    const page = await runtime.open({ target: url });
+    assert.deepEqual(page.getLynxWindow().loads, [{ kind: 'url', target: url }]);
+  }
+  const file = new URL('./fixtures/lynxtron.mjs', import.meta.url);
+  const filePath = fileURLToPath(file);
+  for (const options of [
+    { target: file.href },
+    { target: filePath },
+    { target: path.relative(process.cwd(), filePath) },
+    { target: path.basename(filePath), cwd: path.dirname(filePath) },
+  ]) {
+    const page = await runtime.open(options);
+    assert.deepEqual(page.getLynxWindow().loads, [{ kind: 'file', target: filePath }]);
+  }
+});
 
 test('routes resources across windows and runtimes, translating native identity', async () => {
   const calls = [];

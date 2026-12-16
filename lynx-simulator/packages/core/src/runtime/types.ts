@@ -16,6 +16,8 @@ export interface SimulatorPosition {
 
 export interface SimulatorRuntimeOptions {
   size?: SimulatorSize;
+  /** Resolve an unrecognized protocol to an HTTP(S) URL, or return undefined to reject it. */
+  resolveTarget?: (target: string) => string | undefined;
   onJSBError?: JSBErrorHandler;
 }
 
@@ -103,6 +105,7 @@ export type SimulatorWindowEventType =
 // SimulatorWindowRef.getLynxWindow().
 export interface SimulatorWindowInfo {
   id: WindowId;
+  /** Original target passed to open, before any custom protocol resolution. */
   target: string;
   status: SimulatorWindowStatus;
   size: SimulatorSize;
