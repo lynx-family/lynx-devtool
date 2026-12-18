@@ -12,7 +12,7 @@ import {
 
 import { getAppWindowBackgroundColor } from '../application/theme';
 import { ActionTriggers } from '../support/actionTriggers';
-import { getOpenDeviceScaleFactor, resolveOpenSize } from '../support/openOptions';
+import { getOpenDeviceScaleFactor, openCommandPage, resolveOpenSize } from '../support/openOptions';
 import type { InstanceRequest, InstanceResponse } from '../../../shared/instanceProtocol';
 
 import type { DesktopIntegration } from '../extensions';
@@ -166,18 +166,22 @@ async function openFromInstanceRequest(
   }
   const pageDefaults = await options.integration?.prepareOpen?.(parsed.options, cwd);
   const source = parsed.options['page-env'];
-  const ref = await options.pageEnvironment.open({
-    ...pageDefaults,
-    target: parsed.args.target as string,
-    cwd,
-    pageEnvironment: typeof source === 'string' ? source || undefined : undefined,
-    window: {
-      size: sizeResult.size,
-      backgroundColor: getAppWindowBackgroundColor(),
-      windowless: parsed.options.windowless === true,
-      deviceScaleFactor: getOpenDeviceScaleFactor(parsed.options, options.runtime),
+  const ref = await openCommandPage(
+    options.pageEnvironment,
+    {
+      ...pageDefaults,
+      target: parsed.args.target as string,
+      cwd,
+      pageEnvironment: typeof source === 'string' ? source || undefined : undefined,
+      window: {
+        size: sizeResult.size,
+        backgroundColor: getAppWindowBackgroundColor(),
+        windowless: parsed.options.windowless === true,
+        deviceScaleFactor: getOpenDeviceScaleFactor(parsed.options, options.runtime),
+      },
     },
-  });
+    parsed.options['no-focus'] === true
+  );
   const error = ref.getInfo()?.error;
   if (error) {
     return {
