@@ -27,6 +27,11 @@ function registerSimulatorCommands(commandParser: CommandParser): void {
         description: 'Open the page in an existing simulator instance.',
       },
       {
+        name: 'no-focus',
+        type: 'boolean',
+        description: 'Show the new window without taking keyboard focus.',
+      },
+      {
         name: 'page-env',
         type: 'string',
         description:

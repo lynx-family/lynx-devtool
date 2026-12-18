@@ -34,6 +34,8 @@ Open a Lynx page directly:
 lynx-simulator open <target>
 ```
 
+Add `--no-focus` to show the new window while keeping keyboard focus in the current app.
+
 Load page environment data for template data, global props, or JSB mocks:
 
 ```bash
