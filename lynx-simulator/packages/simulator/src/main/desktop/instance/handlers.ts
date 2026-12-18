@@ -174,7 +174,8 @@ async function openFromInstanceRequest(
     window: {
       size: sizeResult.size,
       backgroundColor: getAppWindowBackgroundColor(),
-      windowless: parsed.options.windowless === true,
+      windowless:
+        typeof parsed.options.windowless === 'boolean' ? parsed.options.windowless : undefined,
       deviceScaleFactor: getOpenDeviceScaleFactor(parsed.options, options.runtime),
     },
   });

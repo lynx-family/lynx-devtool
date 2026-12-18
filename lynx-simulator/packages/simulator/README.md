@@ -22,7 +22,8 @@ npm install -g @lynx-js/lynx-simulator
 
 ## Usage
 
-Open the home window:
+Start the home page. On Linux it runs windowless; use `lynx-simulator status`
+to find the instance. On macOS and Windows it opens a visible window.
 
 ```bash
 lynx-simulator

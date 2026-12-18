@@ -80,7 +80,7 @@ export default async ({ target }) => {
     templateData: async () => ({ title: '测试页面', target }),
     globalProps: ({ windowOptions }) => ({
       theme: 'light',
-      windowless: windowOptions?.windowless ?? false,
+      requestedWindowless: windowOptions?.windowless,
     }),
     jsb: async (name, params, { window, context, next }) => {
       if (name === 'example.echo') {

@@ -209,6 +209,16 @@ class SimulatorRuntimeImpl implements SimulatorRuntime {
       validateDeviceScaleFactor(options.window.deviceScaleFactor, 'runtime.open');
     }
 
+    const isLinux = process.platform === 'linux';
+    const windowless = options.window?.windowless ?? isLinux;
+    if (isLinux && !windowless) {
+      // Constructing a native Linux window traps inside Lynxtron.
+      throw runtimeError(
+        SimulatorErrorCodes.RuntimeWindowOperationUnsupported,
+        'This Linux runtime supports only windowless rendering.'
+      );
+    }
+
     const { LynxWindow, protocol } = await this.#getLynxtron();
     const id = createWindowId();
     const windowOptions: Lynxtron.LynxWindowConstructorOptions = {
@@ -216,13 +226,11 @@ class SimulatorRuntimeImpl implements SimulatorRuntime {
       height: size.height,
       title: options.window?.title ?? DEFAULT_WINDOW_TITLE,
       backgroundColor: options.window?.backgroundColor,
+      windowless,
       show: options.window?.show ?? true,
       x: options.window?.position?.x,
       y: options.window?.position?.y,
     };
-    if (options.window?.windowless !== undefined) {
-      windowOptions.windowless = options.window.windowless;
-    }
     if (options.window?.deviceScaleFactor !== undefined) {
       windowOptions.deviceScaleFactor = options.window.deviceScaleFactor;
     }
@@ -239,7 +247,7 @@ class SimulatorRuntimeImpl implements SimulatorRuntime {
       target: options.target,
       lynxWindow: win,
       size,
-      windowless: options.window?.windowless ?? false,
+      windowless,
       status: 'loading',
       context: options.context,
       onJSBInvoke: options.onJSBInvoke,
