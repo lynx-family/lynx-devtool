@@ -1,5 +1,12 @@
 # @lynx-js/lynx-simulator
 
+## 0.0.14
+
+### Patch Changes
+
+- Updated dependencies [9e5f444]
+  - @lynx-js/lynx-simulator-core@0.0.12
+
 ## 0.0.13
 
 ### Patch Changes
