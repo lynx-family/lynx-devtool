@@ -16,6 +16,11 @@ export class LynxWindow extends EventEmitter {
   id = ++nextId;
   loads = [];
 
+  constructor(options) {
+    super();
+    this.options = options;
+  }
+
   loadURL(url) {
     this.loads.push({ kind: 'url', target: url });
     return true;

@@ -305,7 +305,8 @@ async function openFromLaunchCommand(parsed: ParsedCommandContext): Promise<void
     window: {
       size: sizeResult.size,
       backgroundColor: getAppWindowBackgroundColor(),
-      windowless: parsed.options.windowless === true,
+      windowless:
+        typeof parsed.options.windowless === 'boolean' ? parsed.options.windowless : undefined,
       deviceScaleFactor: getOpenDeviceScaleFactor(parsed.options, runtime),
     },
   });

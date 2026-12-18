@@ -78,6 +78,26 @@ test('never calls the resolver for built-in targets, including Recorder replay',
   }
 });
 
+test('keeps the native window mode and reported mode in sync', async () => {
+  const runtime = createRuntime();
+  const isLinux = process.platform === 'linux';
+  for (const requested of [undefined, true, false]) {
+    const options = { target, window: { windowless: requested } };
+    if (isLinux && requested === false) {
+      const count = runtime.listWindows().length;
+      await assert.rejects(runtime.open(options), {
+        code: SimulatorErrorCodes.RuntimeWindowOperationUnsupported,
+      });
+      assert.equal(runtime.listWindows().length, count);
+      continue;
+    }
+    const page = await runtime.open(options);
+    const expected = requested ?? isLinux;
+    assert.equal(page.getLynxWindow().options.windowless, expected);
+    assert.equal(page.getInfo().windowless, expected);
+  }
+});
+
 test('routes resources across windows and runtimes, translating native identity', async () => {
   const calls = [];
   const first = await createRuntime().open({
