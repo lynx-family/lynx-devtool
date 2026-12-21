@@ -58,6 +58,7 @@ import {linkifyDeferredNodeReference} from './DOMLinkifier.js';
 import {ElementsPanel} from './ElementsPanel.js';
 import {ElementsSidebarPane} from './ElementsSidebarPane.js';
 import {ImagePreviewPopover} from './ImagePreviewPopover.js';
+import * as LayersWidget from './LayersWidget.js';
 import {StyleEditorWidget} from './StyleEditorWidget.js';
 import {StylePropertyHighlighter} from './StylePropertyHighlighter.js';
 
@@ -163,6 +164,14 @@ const UIStrings = {
   *@description Tooltip text that appears when hovering over the largeicon add button in the Styles Sidebar Pane of the Elements panel
   */
   newStyleRule: 'New Style Rule',
+  /**
+  *@description Text displayed on layer separators in the Styles sidebar pane
+  */
+  layer: 'Layer',
+  /**
+  *@description Tooltip for a link that reveals a CSS layer in the layer tree
+  */
+  clickToRevealLayer: 'Click to reveal layer in layer tree',
 };
 
 const str_ = i18n.i18n.registerUIStrings('panels/elements/StylesSidebarPane.ts', UIStrings);
@@ -748,9 +757,9 @@ export class StylesSidebarPane extends ElementsSidebarPane {
 
     const nodeLoc = node!._nodeLoc;
     if (nodeLoc) {
-      this._sectionBlocks.unshift(SectionBlock.createOriginalNodeLocBlock(nodeLoc.sourceURL ? nodeLoc.sourceURL : "", nodeLoc.sourceLineNumber, nodeLoc.sourceColumnNumber));
+      this._sectionBlocks.unshift(SectionBlock.createOriginalNodeLocBlock(nodeLoc.sourceURL ? nodeLoc.sourceURL : '', nodeLoc.sourceLineNumber, nodeLoc.sourceColumnNumber));
     }
-    
+
     // Style sections maybe re-created when flexbox editor is activated.
     // With the following code we re-bind the flexbox editor to the new
     // section with the same index as the previous section had.
@@ -828,13 +837,59 @@ export class StylesSidebarPane extends ElementsSidebarPane {
 
     const blocks = [new SectionBlock(null)];
     let lastParentNode: SDK.DOMModel.DOMNode|null = null;
+    let layerParentBlock: SectionBlock|null = null;
+    let lastLayerKey: string|null = null;
+    let sawLayers = false;
+    let nextUnknownLayerKey = 0;
+
+    const addLayerSeparator = (style: SDK.CSSStyleDeclaration.CSSStyleDeclaration): void => {
+      const parentRule = style.parentRule;
+      if (!(parentRule instanceof SDK.CSSRule.CSSStyleRule)) {
+        return;
+      }
+
+      const layers = parentRule.layers;
+      const layerId = layers[layers.length - 1]?.layerId;
+      let layerKey: string;
+      if (layerId !== undefined) {
+        layerKey = `id:${layerId}`;
+      } else if (layers.length) {
+        const path = layers.map(layer => {
+          if (layer.text) {
+            return ['named', layer.text];
+          }
+          const range = layer.range;
+          if (layer.styleSheetId && range) {
+            return [
+              'range', layer.styleSheetId, range.startLine, range.startColumn, range.endLine, range.endColumn,
+            ];
+          }
+          // Legacy targets may not identify anonymous layers. Keep them separate rather than merging distinct layers.
+          return ['unknown', nextUnknownLayerKey++];
+        });
+        layerKey = `path:${JSON.stringify(path)}`;
+      } else {
+        layerKey = parentRule.origin === Protocol.CSS.StyleSheetOrigin.UserAgent ? 'user-agent' : 'implicit';
+      }
+      if ((layers.length || lastLayerKey !== null) && lastLayerKey !== layerKey) {
+        blocks.push(SectionBlock.createLayerBlock(parentRule, layerParentBlock));
+        sawLayers = true;
+        lastLayerKey = layerKey;
+      }
+    };
+
+    LayersWidget.ButtonProvider.instance().item().setVisible(false);
+
     for (const style of matchedStyles.nodeStyles()) {
       const parentNode = matchedStyles.isInherited(style) ? matchedStyles.nodeForStyle(style) : null;
       if (parentNode && parentNode !== lastParentNode) {
         lastParentNode = parentNode;
-        const block = await SectionBlock._createInheritedNodeBlock(lastParentNode);
-        blocks.push(block);
+        layerParentBlock = await SectionBlock._createInheritedNodeBlock(lastParentNode);
+        blocks.push(layerParentBlock);
+        lastLayerKey = null;
       }
+
+      addLayerSeparator(style);
 
       const lastBlock = blocks[blocks.length - 1];
       if (lastBlock) {
@@ -852,14 +907,18 @@ export class StylesSidebarPane extends ElementsSidebarPane {
     }
     pseudoTypes = pseudoTypes.concat([...keys].sort());
     for (const pseudoType of pseudoTypes) {
-      const block = SectionBlock.createPseudoTypeBlock(pseudoType);
+      layerParentBlock = SectionBlock.createPseudoTypeBlock(pseudoType);
+      blocks.push(layerParentBlock);
+      lastLayerKey = null;
+
       for (const style of matchedStyles.pseudoStyles(pseudoType)) {
+        addLayerSeparator(style);
+        const lastBlock = blocks[blocks.length - 1];
         this._idleCallbackManager.schedule(() => {
           const section = new StylePropertiesSection(this, matchedStyles, style);
-          block.sections.push(section);
+          lastBlock.sections.push(section);
         });
       }
-      blocks.push(block);
     }
 
     for (const keyframesRule of matchedStyles.keyframes()) {
@@ -870,6 +929,12 @@ export class StylesSidebarPane extends ElementsSidebarPane {
         });
       }
       blocks.push(block);
+    }
+
+    if (sawLayers) {
+      LayersWidget.ButtonProvider.instance().item().setVisible(true);
+    } else if (LayersWidget.LayersWidget.instance().isShowing()) {
+      ElementsPanel.instance().showToolbarPane(null, LayersWidget.ButtonProvider.instance().item());
     }
 
     await this._idleCallbackManager.awaitDone();
@@ -942,8 +1007,17 @@ export class StylesSidebarPane extends ElementsSidebarPane {
 
   _updateFilter(): void {
     let hasAnyVisibleBlock = false;
-    for (const block of this._sectionBlocks) {
-      hasAnyVisibleBlock = block.updateFilter() || hasAnyVisibleBlock;
+    const parentsWithVisibleChildren = new Set<SectionBlock>();
+    // Layer blocks follow their group header in render order. Filter them first so a matching rule
+    // can keep its inherited or pseudo-element header visible even if that header has no direct rules.
+    for (let i = this._sectionBlocks.length - 1; i >= 0; --i) {
+      const block = this._sectionBlocks[i];
+      if (block.updateFilter(parentsWithVisibleChildren.has(block))) {
+        hasAnyVisibleBlock = true;
+        if (block.layerParentBlock) {
+          parentsWithVisibleChildren.add(block.layerParentBlock);
+        }
+      }
     }
     this._noMatchesElement.classList.toggle('hidden', Boolean(hasAnyVisibleBlock));
   }
@@ -1078,9 +1152,11 @@ export const _maxLinkLength = 23;
 export class SectionBlock {
   _titleElement: Element|null;
   sections: StylePropertiesSection[];
-  constructor(titleElement: Element|null) {
+  readonly layerParentBlock: SectionBlock|null;
+  constructor(titleElement: Element|null, layerParentBlock: SectionBlock|null = null) {
     this._titleElement = titleElement;
     this.sections = [];
+    this.layerParentBlock = layerParentBlock;
   }
 
   static createPseudoTypeBlock(pseudoType: Protocol.DOM.PseudoType): SectionBlock {
@@ -1109,6 +1185,35 @@ export class SectionBlock {
     return new SectionBlock(separatorElement);
   }
 
+  static createLayerBlock(rule: SDK.CSSRule.CSSStyleRule, layerParentBlock: SectionBlock|null): SectionBlock {
+    const separatorElement = document.createElement('div');
+    separatorElement.className = 'sidebar-separator layer-separator';
+    UI.UIUtils.createTextChild(separatorElement.createChild('div'), i18nString(UIStrings.layer));
+
+    const layers = rule.layers;
+    if (!layers.length) {
+      const name = rule.origin === Protocol.CSS.StyleSheetOrigin.UserAgent ?
+          '\xa0user\xa0agent\xa0stylesheet' :
+          '\xa0implicit\xa0outer\xa0layer';
+      UI.UIUtils.createTextChild(separatorElement.createChild('div'), name);
+      return new SectionBlock(separatorElement, layerParentBlock);
+    }
+
+    const name = layers.map(layer => SDK.CSSModel.CSSModel.readableLayerName(layer.text)).join('.');
+    const layerId = layers[layers.length - 1].layerId;
+    if (layerId === undefined && layers.some(layer => !layer.text)) {
+      UI.UIUtils.createTextChild(separatorElement.createChild('div'), name);
+      return new SectionBlock(separatorElement, layerParentBlock);
+    }
+
+    const layerLink = separatorElement.createChild('button') as HTMLButtonElement;
+    layerLink.className = 'link';
+    layerLink.title = i18nString(UIStrings.clickToRevealLayer);
+    layerLink.textContent = name;
+    layerLink.onclick = (): Promise<void> => LayersWidget.LayersWidget.instance().revealLayer(name, layerId);
+    return new SectionBlock(separatorElement, layerParentBlock);
+  }
+
   static createOriginalNodeLocBlock(filename: string, line: number, col: number): SectionBlock {
     const element = document.createElement('div');
     element.className = 'styles-section';
@@ -1134,7 +1239,7 @@ export class SectionBlock {
       const contextMenu = new UI.ContextMenu.ContextMenu(event);
       contextMenu.clipboardSection().appendItem('copy', () => {
         Host.InspectorFrontendHost.InspectorFrontendHostInstance.copyText(fileNameElement.textContent);
-      })
+      });
       contextMenu.show();
     });
     fileElement.appendChild(fileSubtitleElement);
@@ -1172,8 +1277,8 @@ export class SectionBlock {
     return new SectionBlock(element);
   }
 
-  updateFilter(): boolean {
-    let hasAnyVisibleSection = false;
+  updateFilter(hasVisibleChildBlock = false): boolean {
+    let hasAnyVisibleSection = hasVisibleChildBlock;
     for (const section of this.sections) {
       hasAnyVisibleSection = section._updateFilter() || hasAnyVisibleSection;
     }
