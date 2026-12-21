@@ -6,10 +6,17 @@ import("../../../../../third_party/typescript/typescript.gni")
 
 ts_library("elements") {
   testonly = true
-  sources = [ "StylesSidebarPane_test.ts" ]
+  sources = [
+    "CSSLayers_test.ts",
+    "StylesSidebarPane_test.ts",
+  ]
 
   deps = [
+    "../../../../../front_end/core/common:bundle",
+    "../../../../../front_end/core/sdk:bundle",
     "../../../../../front_end/panels/elements:bundle",
+    "../../../../../front_end/ui/components/render_coordinator:bundle",
+    "../../../../../front_end/ui/legacy:bundle",
     "../../helpers",
     "./components",
   ]
