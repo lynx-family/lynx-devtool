@@ -36,6 +36,39 @@ describe('instance command handler', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
+  test.each([
+    ['omitted', [], undefined],
+    ['explicit true', ['--windowless'], true],
+    ['explicit false', ['--windowless=false'], false],
+  ])('forwards %s windowless flag to pageEnvironment.open', async (_label, extraArgs, expected) => {
+    const open = vi.fn(async () => ({
+      id: 'win_1',
+      getInfo: () => ({ id: 'win_1', status: 'loading' }),
+    }));
+    const request = createInstanceRequestHandler({
+      parser: createSimulatorCommandParser(),
+      runtime: { getDevice: () => undefined } as unknown as SimulatorRuntime,
+      pageEnvironment: { open, dispose: vi.fn() } as never,
+      instanceId: 'sim_test',
+      openDevToolSettingsWindow: vi.fn(),
+      shutdownApplication: vi.fn(),
+      writeLog: vi.fn(),
+    });
+    expect(
+      await request({
+        command: 'open',
+        instanceId: 'sim_test',
+        rawArgv: ['open', 'page.bundle', '--instance', 'sim_test', ...extraArgs],
+      })
+    ).toMatchObject({ ok: true, instanceId: 'sim_test', windowId: 'win_1' });
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: 'page.bundle',
+        window: expect.objectContaining({ windowless: expected }),
+      })
+    );
+  });
+
   test('includes status fields supplied by the distribution', async () => {
     const label = 'test label';
     const handleRequest = createInstanceRequestHandler({

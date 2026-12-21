@@ -76,7 +76,7 @@ class CommandParserImpl implements CommandParser {
             name: 'windowless',
             type: 'boolean',
             conflictsWith: ['window'],
-            description: 'Open with windowless rendering.',
+            description: 'Open with windowless rendering (the default and only mode on Linux).',
           },
           {
             name: 'dpr',

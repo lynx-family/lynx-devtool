@@ -12,7 +12,11 @@ import {
 
 import { getAppWindowBackgroundColor } from '../application/theme';
 import { ActionTriggers } from '../support/actionTriggers';
-import { getOpenDeviceScaleFactor, resolveOpenSize } from '../support/openOptions';
+import {
+  getOpenDeviceScaleFactor,
+  getOpenWindowless,
+  resolveOpenSize,
+} from '../support/openOptions';
 import type { InstanceRequest, InstanceResponse } from '../../../shared/instanceProtocol';
 
 import type { DesktopIntegration } from '../extensions';
@@ -174,7 +178,7 @@ async function openFromInstanceRequest(
     window: {
       size: sizeResult.size,
       backgroundColor: getAppWindowBackgroundColor(),
-      windowless: parsed.options.windowless === true,
+      windowless: getOpenWindowless(parsed.options),
       deviceScaleFactor: getOpenDeviceScaleFactor(parsed.options, options.runtime),
     },
   });
