@@ -75,6 +75,15 @@ export function getOpenDeviceScaleFactor(
     : undefined;
 }
 
+export function getOpenWindowless(input: unknown): boolean | undefined {
+  if (!input || typeof input !== 'object') {
+    return undefined;
+  }
+
+  const windowless = (input as { windowless?: unknown }).windowless;
+  return typeof windowless === 'boolean' ? windowless : undefined;
+}
+
 function resolveDeviceSize(value: unknown, runtime: SimulatorRuntime): OpenSizeResult {
   const device = typeof value === 'string' ? runtime.getDevice(value) : undefined;
   return device ? { size: device.size } : { error: `Unknown device: ${String(value)}.` };

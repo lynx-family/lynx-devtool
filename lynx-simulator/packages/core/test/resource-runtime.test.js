@@ -9,7 +9,7 @@ import { after, afterEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { createSimulatorRuntime, SimulatorErrorCodes } from '../dist/index.js';
-import { handlers } from './fixtures/lynxtron.mjs';
+import { createdWindowCount, handlers } from './fixtures/lynxtron.mjs';
 
 // Replace only the native dependency, exercising the built public Core API.
 const hooks = registerHooks({
@@ -75,6 +75,52 @@ test('never calls the resolver for built-in targets, including Recorder replay',
   ]) {
     const page = await runtime.open(options);
     assert.deepEqual(page.getLynxWindow().loads, [{ kind: 'file', target: filePath }]);
+  }
+});
+
+test('keeps the native window mode and reported mode in sync across platforms', async () => {
+  const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
+  try {
+    for (const platform of ['linux', 'darwin', 'win32']) {
+      Object.defineProperty(process, 'platform', {
+        value: platform,
+        configurable: true,
+      });
+      const runtime = createRuntime();
+      const isLinux = platform === 'linux';
+      for (const options of [
+        { target },
+        { target, window: { windowless: undefined } },
+        { target, window: { windowless: true } },
+        { target, window: { windowless: false } },
+      ]) {
+        const requested = options.window?.windowless;
+        if (isLinux && requested === false) {
+          const count = runtime.listWindows().length;
+          const nativeCount = createdWindowCount;
+          await assert.rejects(runtime.open(options), (error) => {
+            assert.equal(error.code, SimulatorErrorCodes.RuntimeWindowOperationUnsupported);
+            assert.deepEqual(error.details, {
+              operation: 'open',
+              platform: 'linux',
+              windowless: false,
+            });
+            return true;
+          });
+          assert.equal(runtime.listWindows().length, count);
+          assert.equal(createdWindowCount, nativeCount);
+          continue;
+        }
+        const page = await runtime.open(options);
+        const expected = requested ?? isLinux;
+        assert.equal(page.getLynxWindow().options.windowless, expected);
+        assert.equal(page.getInfo().windowless, expected);
+      }
+    }
+  } finally {
+    if (originalPlatform) {
+      Object.defineProperty(process, 'platform', originalPlatform);
+    }
   }
 });
 

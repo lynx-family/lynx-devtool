@@ -51,7 +51,7 @@ export interface SimulatorLynxOptions {
 export interface SimulatorWindowOptions {
   title?: string;
   show?: boolean;
-  /** Creates the Lynx view with a windowless renderer. */
+  /** Defaults to true on Linux (where visible windows are unsupported), false elsewhere. */
   windowless?: boolean;
   /** Device scale factor used by windowless rendering. */
   deviceScaleFactor?: number;

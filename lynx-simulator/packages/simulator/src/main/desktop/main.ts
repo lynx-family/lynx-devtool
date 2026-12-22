@@ -17,7 +17,11 @@ import {
 } from '@lynx-js/lynx-simulator-core';
 import { showApplicationErrorMessage, showErrorInfo } from './application/errors';
 import { setupApplicationMenu } from './application/menu';
-import { getOpenDeviceScaleFactor, resolveOpenSize } from './support/openOptions';
+import {
+  getOpenDeviceScaleFactor,
+  getOpenWindowless,
+  resolveOpenSize,
+} from './support/openOptions';
 import { applyDevToolConfig } from './support/devtool';
 import { registerOpenCardHandler } from './support/openCard';
 import { registerApplicationJSBHandlers } from './jsb/handlers';
@@ -309,7 +313,7 @@ async function openFromLaunchCommand(parsed: ParsedCommandContext): Promise<void
     window: {
       size: sizeResult.size,
       backgroundColor: getAppWindowBackgroundColor(),
-      windowless: parsed.options.windowless === true,
+      windowless: getOpenWindowless(parsed.options),
       deviceScaleFactor: getOpenDeviceScaleFactor(parsed.options, runtime),
     },
   });

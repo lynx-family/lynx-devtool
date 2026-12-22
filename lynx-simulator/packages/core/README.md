@@ -78,10 +78,7 @@ export default async ({ target }) => {
   let count = 0; // A separate closure for each open.
   return {
     templateData: async () => ({ title: '测试页面', target }),
-    globalProps: ({ windowOptions }) => ({
-      theme: 'light',
-      windowless: windowOptions?.windowless ?? false,
-    }),
+    globalProps: () => ({ theme: 'light' }),
     jsb: async (name, params, { window, context, next }) => {
       if (name === 'example.echo') {
         return { params, windowId: window.id, count: ++count, caller: context?.caller };

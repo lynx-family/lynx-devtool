@@ -5,7 +5,12 @@
 import type { SimulatorRuntime } from '@lynx-js/lynx-simulator-core';
 import { describe, expect, test } from 'vitest';
 
-import { getOpenDeviceScaleFactor, getOpenPageTarget, resolveOpenSize } from '../openOptions';
+import {
+  getOpenDeviceScaleFactor,
+  getOpenPageTarget,
+  getOpenWindowless,
+  resolveOpenSize,
+} from '../openOptions';
 
 describe('open options', () => {
   test('extracts open page target', () => {
@@ -76,6 +81,14 @@ describe('open options', () => {
     expect(getOpenDeviceScaleFactor({ device: 'iphone-15' }, runtime)).toBe(3);
     expect(getOpenDeviceScaleFactor({ device: 'iphone-15', dpr: 2 }, runtime)).toBe(2);
     expect(getOpenDeviceScaleFactor({}, runtime)).toBeUndefined();
+  });
+
+  test('preserves explicit windowless flags and leaves omitted flags undefined', () => {
+    expect(getOpenWindowless({ windowless: true })).toBe(true);
+    expect(getOpenWindowless({ windowless: false })).toBe(false);
+    expect(getOpenWindowless({})).toBeUndefined();
+    expect(getOpenWindowless({ windowless: 'true' })).toBeUndefined();
+    expect(getOpenWindowless(undefined)).toBeUndefined();
   });
 });
 
