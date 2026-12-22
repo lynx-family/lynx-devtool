@@ -11,6 +11,7 @@ import {
   toSimulatorErrorInfo,
   type JSBHandlerRegistration,
   type ParsedCommandContext,
+  type SimulatorOpenOptions,
   type WindowId,
   type PageEnvironmentManager,
 } from '@lynx-js/lynx-simulator-core';
@@ -81,6 +82,7 @@ const WindowTypes = {
 let additionalHandlers: JSBHandlerRegistration[] = [];
 const integration = createDesktopIntegration({
   runtime,
+  openPage,
   hasJSBMethod: (name) => additionalHandlers.some((handler) => handler.name === name),
   homeTarget: LYNX_BUNDLE_PATH,
   getInstanceId: () => instanceServer?.record.instanceId,
@@ -111,11 +113,13 @@ process.on('unhandledRejection', (reason) => {
 
 let pageEnvironment: PageEnvironmentManager;
 let extensions: PreparedExtensions | undefined;
-const openPage: typeof runtime.open = async (options) => {
+
+async function openPage(options: SimulatorOpenOptions) {
   if (!integration.prepareOpen) return runtime.open(options);
   const pageDefaults = await integration.prepareOpen();
   return pageEnvironment.open({ ...options, ...pageDefaults });
-};
+}
+
 registerApplicationJSBHandlers({
   runtime,
   cwd: process.cwd(),

@@ -30,6 +30,8 @@ export function createDesktopJSBHandlers(_runtime: SimulatorRuntime): JSBHandler
 
 export interface DesktopExtensionContext {
   runtime: SimulatorRuntime;
+  /** Open a page with the current instance's environment and registered handlers. */
+  openPage: SimulatorRuntime['open'];
   /** Check whether a loaded JSB extension provides this method. */
   hasJSBMethod(name: string): boolean;
   homeTarget: string;
