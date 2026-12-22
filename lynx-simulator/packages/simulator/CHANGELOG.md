@@ -1,5 +1,14 @@
 # @lynx-js/lynx-simulator
 
+## 0.0.14
+
+### Patch Changes
+
+- b66de18: Use windowless rendering by default on Linux. Explicit requests for a visible Linux window return an error instead of crashing the simulator.
+- Updated dependencies [9e5f444]
+- Updated dependencies [b66de18]
+  - @lynx-js/lynx-simulator-core@0.0.12
+
 ## 0.0.13
 
 ### Patch Changes

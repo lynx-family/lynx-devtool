@@ -1,5 +1,12 @@
 # @lynx-js/lynx-simulator-core
 
+## 0.0.12
+
+### Patch Changes
+
+- 9e5f444: Add the optional `resolveTarget` callback to `createSimulatorRuntime` to resolve custom protocols to HTTP(S) bundle URLs while preserving the original window target.
+- b66de18: Use windowless rendering by default on Linux. Explicit requests for a visible Linux window return an error instead of crashing the simulator.
+
 ## 0.0.11
 
 ### Patch Changes
