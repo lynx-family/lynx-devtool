@@ -9,6 +9,37 @@ import { createSimulatorCommandParser } from '../../../../shared/commands';
 import { createInstanceRequestHandler } from '../handlers';
 
 describe('instance command handler', () => {
+  test('opens a visible page without requesting focus with --no-focus', async () => {
+    const showInactive = vi.fn();
+    const open = vi.fn().mockResolvedValue({
+      id: 'win_test',
+      getInfo: () => ({}),
+      getLynxWindow: () => ({ showInactive }),
+    });
+    const handleRequest = createInstanceRequestHandler({
+      parser: createSimulatorCommandParser(),
+      runtime: {} as SimulatorRuntime,
+      pageEnvironment: { open, dispose: vi.fn() },
+      instanceId: 'sim_test',
+      openDevToolSettingsWindow: vi.fn(),
+      shutdownApplication: vi.fn(),
+      writeLog: vi.fn(),
+    });
+    await expect(
+      handleRequest({
+        command: 'open',
+        instanceId: 'sim_test',
+        rawArgv: ['open', 'page.bundle', '--instance', 'sim_test', '--no-focus'],
+      })
+    ).resolves.toMatchObject({ ok: true, windowId: 'win_test' });
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({
+        window: expect.objectContaining({ show: false }),
+      })
+    );
+    expect(showInactive).toHaveBeenCalledOnce();
+  });
+
   test.each([
     ['--window', 'existing', 'open --window is reserved but not implemented yet.'],
     ['--device', 'unknown', 'Unknown device: unknown.'],

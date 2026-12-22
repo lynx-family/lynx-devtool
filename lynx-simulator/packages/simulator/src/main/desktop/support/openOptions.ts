@@ -5,6 +5,8 @@
 import {
   parseSize,
   toSimulatorErrorInfo,
+  type PageEnvironmentManager,
+  type PageEnvironmentOpenOptions,
   type SimulatorRuntime,
   type SimulatorSize,
 } from '@lynx-js/lynx-simulator-core';
@@ -26,6 +28,18 @@ export function getOpenPageTarget(data: unknown): string | undefined {
 
   const target = (data as { target?: unknown }).target;
   return typeof target === 'string' && target.length > 0 ? target : undefined;
+}
+
+export async function openCommandPage(
+  manager: PageEnvironmentManager,
+  options: PageEnvironmentOpenOptions,
+  noFocus: boolean
+) {
+  if (!noFocus || options.window?.windowless) return manager.open(options);
+  // A visible LynxWindow takes focus in its constructor, before open returns.
+  const ref = await manager.open({ ...options, window: { ...options.window, show: false } });
+  if (!ref.getInfo()?.error) ref.getLynxWindow()?.showInactive();
+  return ref;
 }
 
 export function resolveOpenSize(input: unknown, runtime: SimulatorRuntime): OpenSizeResult {

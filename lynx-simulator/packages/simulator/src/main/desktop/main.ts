@@ -17,7 +17,7 @@ import {
 } from '@lynx-js/lynx-simulator-core';
 import { showApplicationErrorMessage, showErrorInfo } from './application/errors';
 import { setupApplicationMenu } from './application/menu';
-import { getOpenDeviceScaleFactor, resolveOpenSize } from './support/openOptions';
+import { getOpenDeviceScaleFactor, openCommandPage, resolveOpenSize } from './support/openOptions';
 import { applyDevToolConfig } from './support/devtool';
 import { registerOpenCardHandler } from './support/openCard';
 import { registerApplicationJSBHandlers } from './jsb/handlers';
@@ -54,6 +54,17 @@ const lynxtronVersion = process.versions.lynxtron ?? '0.0.0';
 const parser = createSimulatorCommandParser({
   version: appVersion,
 });
+
+const launchArgs = getCommandArgv(process.argv);
+const launchCommand = launchArgs.length ? parser.tryParse(launchArgs) : undefined;
+// A regular macOS app can activate at launch even if its first window uses
+// showInactive(). Defer regular activation policy until AppKit finishes launching.
+const startInactive =
+  process.platform === 'darwin' &&
+  launchCommand?.ok &&
+  launchCommand.parsed.command === 'open' &&
+  launchCommand.parsed.options['no-focus'] === true;
+if (startInactive) app.setActivationPolicy('accessory');
 
 const runtime = createSimulatorRuntime({
   size: {
@@ -169,6 +180,7 @@ app.on('before-quit', (event) => {
 
 app.whenReady().then(async () => {
   try {
+    if (startInactive) app.setActivationPolicy('regular');
     const configured = process.env.LYNX_SIMULATOR_EXTENSIONS;
     extensions = configured ? JSON.parse(configured) : undefined;
     const handlers = integration.realHandlers ?? createDesktopJSBHandlers(runtime);
@@ -180,7 +192,8 @@ app.whenReady().then(async () => {
     });
     setupApplicationIdentity();
     updateApplicationMenu();
-    await executeLaunchCommand(getCommandArgv(process.argv));
+    if (launchCommand && !launchCommand.ok) throw launchCommand.error;
+    await executeLaunchCommand(launchCommand?.parsed);
   } catch (error) {
     const errorInfo = { ...toSimulatorErrorInfo(error), ...integration.formatError?.(error) };
     recordInstanceEvent('startup-failed', {
@@ -220,13 +233,11 @@ function setupApplicationIdentity(): void {
   }
 }
 
-async function executeLaunchCommand(argv: string[]) {
-  if (argv.length === 0) {
+async function executeLaunchCommand(parsed?: ParsedCommandContext) {
+  if (!parsed) {
     await openHomeWindow();
     return;
   }
-
-  const parsed = parser.parse(argv);
 
   const extensionCommand = Object.hasOwn(integration.commands ?? {}, parsed.command)
     ? integration.commands?.[parsed.command]
@@ -301,18 +312,22 @@ async function openFromLaunchCommand(parsed: ParsedCommandContext): Promise<void
     await runtime.devTool.connectDevTool(parsed.options['connect-devtool']);
   }
   const source = parsed.options['page-env'];
-  const ref = await pageEnvironment.open({
-    ...pageDefaults,
-    target,
-    cwd: process.cwd(),
-    pageEnvironment: typeof source === 'string' ? source || undefined : undefined,
-    window: {
-      size: sizeResult.size,
-      backgroundColor: getAppWindowBackgroundColor(),
-      windowless: parsed.options.windowless === true,
-      deviceScaleFactor: getOpenDeviceScaleFactor(parsed.options, runtime),
+  const ref = await openCommandPage(
+    pageEnvironment,
+    {
+      ...pageDefaults,
+      target,
+      cwd: process.cwd(),
+      pageEnvironment: typeof source === 'string' ? source || undefined : undefined,
+      window: {
+        size: sizeResult.size,
+        backgroundColor: getAppWindowBackgroundColor(),
+        windowless: parsed.options.windowless === true,
+        deviceScaleFactor: getOpenDeviceScaleFactor(parsed.options, runtime),
+      },
     },
-  });
+    parsed.options['no-focus'] === true
+  );
   const error = ref.getInfo()?.error;
   if (error) {
     if (
