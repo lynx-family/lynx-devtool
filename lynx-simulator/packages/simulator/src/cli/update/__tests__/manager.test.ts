@@ -142,6 +142,7 @@ test.each([
   { command: 'help', env: {}, isTTY: true },
   { command: 'version', env: {}, isTTY: true },
   { command: 'open', env: { CI: 'true' }, isTTY: true },
+  { command: 'open', env: { LYNX_SIMULATOR_PROJECT_ROOT: '/project' }, isTTY: true },
   { command: 'open', env: { LYNX_SIMULATOR_UPDATE_CHECK_DISABLED: '1' }, isTTY: true },
   { command: 'open', env: {}, isTTY: false },
 ])('does not check or notify for ineligible invocations: %#', ({ command, env, isTTY }) => {

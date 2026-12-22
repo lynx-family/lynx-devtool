@@ -10,12 +10,26 @@ import {
   type StartedCliMetric,
 } from './metrics/api';
 import { finish } from './output';
-import { getOpenPageEnvReference, getPageEnvGuidePath } from './package';
+import { initializeProjectScope, getOpenPageEnvReference, getPageEnvGuidePath } from './package';
 import { runUpdateManager } from './update/manager';
 import { createSimulatorCommandParser } from '../shared/distributionCommands';
 import packageJson from '../../package.json';
 
 const argv = process.argv.slice(2);
+try {
+  initializeProjectScope(argv);
+} catch (error) {
+  // Without a valid scope there is nowhere to record this invocation.
+  finish(
+    {
+      ok: false,
+      code: 'PROJECT_ROOT_INVALID',
+      message: error instanceof Error ? error.message : String(error),
+      recordOperation: false,
+    },
+    argv
+  );
+}
 const pageEnvGuidePath = getPageEnvGuidePath();
 const parser = createSimulatorCommandParser({ version: packageJson.version });
 parser.extendCommand('open', { reference: getOpenPageEnvReference() });

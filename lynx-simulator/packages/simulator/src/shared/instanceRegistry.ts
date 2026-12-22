@@ -3,6 +3,7 @@
 // LICENSE file in the root directory of this source tree.
 
 import fs from 'node:fs';
+import path from 'node:path';
 
 import {
   getInstanceDirectory,
@@ -35,7 +36,17 @@ export function readInstanceRecord(instanceId: string): InstanceRecord | undefin
     return undefined;
   }
   try {
-    return parseInstanceRecord(JSON.parse(fs.readFileSync(file, 'utf8')));
+    const record = parseInstanceRecord(JSON.parse(fs.readFileSync(file, 'utf8')));
+    // A copied checkout may contain an otherwise valid record for a live
+    // instance in the original project. Never route across that boundary.
+    if (
+      record &&
+      process.env.LYNX_SIMULATOR_PROJECT_ROOT &&
+      (record.instanceId !== instanceId ||
+        record.ipcEndpoint !== getInstanceIpcEndpoint(instanceId))
+    )
+      return undefined;
+    return record;
   } catch {
     return undefined;
   }
@@ -75,6 +86,10 @@ export function writeInstanceRecord(record: InstanceRecord): void {
 }
 
 export function removeInstanceDirectory(instanceId: string): void {
+  if (process.env.LYNX_SIMULATOR_PROJECT_ROOT && process.platform !== 'win32') {
+    const endpoint = getInstanceIpcEndpoint(instanceId);
+    if (checkSocketDirectory(path.dirname(endpoint))) fs.rmSync(endpoint, { force: true });
+  }
   fs.rmSync(getInstanceDirectory(instanceId), {
     force: true,
     recursive: true,
@@ -88,7 +103,23 @@ export function prepareInstanceSocket(instanceId: string): void {
     return;
   }
 
-  fs.rmSync(getInstanceIpcEndpoint(instanceId), { force: true });
+  const endpoint = getInstanceIpcEndpoint(instanceId);
+  if (process.env.LYNX_SIMULATOR_PROJECT_ROOT) {
+    const directory = path.dirname(endpoint);
+    fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+    checkSocketDirectory(directory);
+  }
+  fs.rmSync(endpoint, { force: true });
+}
+
+function checkSocketDirectory(directory: string): boolean {
+  const stat = fs.lstatSync(directory, { throwIfNoEntry: false });
+  if (!stat) return false;
+  if (!stat.isDirectory() || stat.uid !== process.getuid!() || (stat.mode & 0o077) !== 0)
+    throw new Error(
+      `Expected a private simulator socket directory owned by the current user: ${directory}`
+    );
+  return true;
 }
 
 export function listInstanceIds(): string[] {

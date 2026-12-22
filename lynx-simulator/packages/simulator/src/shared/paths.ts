@@ -1,10 +1,16 @@
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 
 const INSTANCE_ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
 
-export function getSimulatorDataDirectory(): string {
+export function getUserDataDirectory(): string {
   return path.join(os.homedir(), '.lynx-simulator');
+}
+
+export function getSimulatorDataDirectory(): string {
+  const root = process.env.LYNX_SIMULATOR_PROJECT_ROOT;
+  return root ? path.join(root, '.lynx-simulator') : getUserDataDirectory();
 }
 
 export function getInstancesDirectory(): string {
@@ -26,6 +32,19 @@ export function getInstanceRecordPath(instanceId: string): string {
 
 export function getInstanceIpcEndpoint(instanceId: string): string {
   assertValidInstanceId(instanceId);
+  const root = process.env.LYNX_SIMULATOR_PROJECT_ROOT;
+  if (root) {
+    // Unix socket paths have a small byte limit, independent of checkout depth.
+    const key = createHash('sha256')
+      .update(root)
+      .update('\0')
+      .update(instanceId)
+      .digest('hex')
+      .slice(0, 32);
+    return process.platform === 'win32'
+      ? `\\\\.\\pipe\\lynx-simulator-${key}`
+      : path.join('/tmp', `lynx-simulator-${process.getuid!()}`, key);
+  }
   if (process.platform === 'win32') {
     return `\\\\.\\pipe\\lynx-simulator-${instanceId}`;
   }
