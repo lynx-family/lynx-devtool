@@ -3,6 +3,7 @@ packages:
   - 'packages/devtool-plugin-core'
   - 'packages/devtools-frontend-lynx'
   - 'packages/lynx-devtool-cli'
+  - 'packages/lynx-devtool-screencast'
   - 'packages/lynx-devtool-utils'
   - 'packages/devtools-web-simulator'
   - 'src'

@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": ".tmp",
+    "declaration": false,
+    "types": ["node"]
+  },
+  "include": ["src", "tests"]
+}

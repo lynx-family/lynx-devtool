@@ -1,0 +1,36 @@
+{
+  "name": "@lynx-js/lynx-devtool-screencast",
+  "version": "0.0.0-local.0",
+  "description": "Browser controller for Lynx Android host screencast and session selection",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lynx-family/lynx-devtool.git",
+    "directory": "packages/lynx-devtool-screencast"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./dist/screencast.iife.js": "./dist/screencast.iife.js"
+  },
+  "files": ["dist"],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json && esbuild src/index.ts --bundle --format=esm --target=es2019 --outfile=dist/index.mjs && esbuild src/index.ts --bundle --format=iife --global-name=LynxScreencast --target=es2019 --outfile=dist/screencast.iife.js",
+    "prepack": "pnpm run build",
+    "test": "tsc -p tsconfig.test.json && cd .tmp && node --test"
+  },
+  "devDependencies": {
+    "@types/node": "18.19.112",
+    "@types/sinon": "10.0.2",
+    "esbuild": "0.19.2",
+    "sinon": "10.0.0",
+    "typescript": "5.0.4"
+  }
+}
