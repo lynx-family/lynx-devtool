@@ -15,6 +15,7 @@ import {
   quitAllInstances,
   sendInstanceCommand,
 } from '../../../../cli/instance';
+import { initializeProjectScope } from '../../../../cli/package';
 import {
   readInstanceRecord,
   writeInstanceRecord,
@@ -30,7 +31,11 @@ let originalUserProfile: string | undefined;
 let servers: InstanceIpcServer[] = [];
 
 beforeEach(() => {
-  tempHome = fs.mkdtempSync(path.join(os.tmpdir(), 'lynx-simulator-ipc-'));
+  // Global installs still use home-relative sockets. macOS TMPDIR can be
+  // too long to stand in for a normal home directory in these fixtures.
+  tempHome = fs.mkdtempSync(
+    path.join(process.platform === 'darwin' ? '/tmp' : os.tmpdir(), 'lynx-simulator-ipc-')
+  );
   originalHome = process.env.HOME;
   originalUserProfile = process.env.USERPROFILE;
   // Instance records, sockets, and logs are stored under os.homedir().
@@ -48,6 +53,77 @@ afterEach(async () => {
 });
 
 describe('instance IPC', () => {
+  test('project aliases survive stale cleanup and reach the same live instance', async () => {
+    const root = path.join(tempHome, 'MyApp');
+    const link = path.join(tempHome, 'linked-app');
+    const alternateCase = path.join(tempHome, 'myapp');
+    fs.mkdirSync(root);
+    fs.symlinkSync(root, link, 'junction');
+    const original = process.env.LYNX_SIMULATOR_PROJECT_ROOT;
+    const instanceId = 'sim_alias';
+    let server: InstanceIpcServer | undefined;
+    try {
+      initializeProjectScope(['--project-root', root]);
+      server = await startInstanceIpcServer({
+        instanceId,
+        handleRequest: async () => ({ ok: true, instanceId }),
+      });
+      const aliases = [link];
+      if (fs.existsSync(alternateCase)) aliases.push(alternateCase);
+      for (const alias of aliases) {
+        initializeProjectScope(['--project-root', alias]);
+        cleanupStaleInstances();
+        expect(await getAllInstanceStatuses()).toMatchObject({ instances: [{ instanceId }] });
+      }
+    } finally {
+      initializeProjectScope(['--project-root', root]);
+      await server?.close();
+      restoreEnvironmentValue('LYNX_SIMULATOR_PROJECT_ROOT', original);
+    }
+  });
+
+  test('a long checkout has a reachable socket; a sibling cannot list or quit it', async () => {
+    const root = path.join(tempHome, 'long-checkout-name-'.repeat(8));
+    const sibling = path.join(tempHome, 'sibling');
+    const original = process.env.LYNX_SIMULATOR_PROJECT_ROOT;
+    const requests: string[] = [];
+    process.env.LYNX_SIMULATOR_PROJECT_ROOT = root;
+    const instanceId = 'sim_shared';
+    const server = await startInstanceIpcServer({
+      instanceId,
+      async handleRequest({ command }) {
+        requests.push(command);
+        return { ok: true, instanceId };
+      },
+    });
+    try {
+      expect(await getAllInstanceStatuses()).toMatchObject({ instances: [{ instanceId }] });
+      process.env.LYNX_SIMULATOR_PROJECT_ROOT = sibling;
+      expect(await getAllInstanceStatuses()).toEqual({ ok: true, instances: [] });
+      expect(await quitAllInstances()).toEqual({ ok: true, quitInstances: [] });
+      writeInstanceRecord(server.record); // even a copied record cannot reach the first checkout
+      expect(await sendInstanceCommand(instanceId, { command: 'quit', instanceId })).toMatchObject({
+        code: 'INSTANCE_NOT_FOUND',
+      });
+      expect(await quitAllInstances()).toMatchObject({
+        ok: false,
+        quitInstances: [],
+        failedInstances: [{ instanceId, code: 'INSTANCE_NOT_FOUND' }],
+      });
+      expect(fs.existsSync(getInstanceDirectory(instanceId))).toBe(true);
+      cleanupStaleInstances();
+      expect(fs.existsSync(getInstanceDirectory(instanceId))).toBe(false);
+      process.env.LYNX_SIMULATOR_PROJECT_ROOT = root;
+      expect(await getAllInstanceStatuses()).toMatchObject({ instances: [{ instanceId }] });
+      expect(await quitAllInstances()).toEqual({ ok: true, quitInstances: [instanceId] });
+      expect(requests).toEqual(['ping', 'status', 'ping', 'status', 'ping', 'quit']);
+    } finally {
+      process.env.LYNX_SIMULATOR_PROJECT_ROOT = root;
+      await server.close();
+      restoreEnvironmentValue('LYNX_SIMULATOR_PROJECT_ROOT', original);
+    }
+  });
+
   test('returns not found when the instance record is missing', async () => {
     const instanceDirectory = getInstanceDirectory('sim_missing');
     fs.mkdirSync(instanceDirectory, { recursive: true });

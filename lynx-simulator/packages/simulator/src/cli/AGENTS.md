@@ -19,8 +19,9 @@ bin file.
 
 ## Dispatch Rules
 
-- Local commands, global `status`, and `quit --all` run in the CLI process
-  without starting Lynxtron.
+- Local commands, scope-wide `status`, and `quit --all` run in the CLI process
+  without starting Lynxtron. Resolve the project root before dispatch and pass
+  it to the desktop process. User account storage is independent of this root.
 - Commands with `--instance` route to an existing app through IPC.
 - Other app commands without `--instance` launch a new Lynxtron app using
   `dist/desktop`.

@@ -44,7 +44,8 @@ process. The current command never waits for its registry request.
 ## Policy
 
 - Run only after a successful command has written its normal stdout result.
-- Skip help, version, non-TTY, CI, and test invocations.
+- Skip project-scoped, help, version, non-TTY, CI, and test invocations.
+  Local CLI versions are maintained with the consuming project's package manager.
 - Skip when `LYNX_SIMULATOR_UPDATE_CHECK_DISABLED` or `NO_UPDATE_NOTIFIER` is
   set.
 - Refresh registry state at most once per `UPDATE_REGISTRY_TTL_MS` (3 days).

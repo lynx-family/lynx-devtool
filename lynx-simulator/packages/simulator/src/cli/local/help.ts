@@ -5,7 +5,11 @@ export function getHelpResult(parser: CommandParser, parsed: ParsedCommandContex
   const command = typeof parsed.args.command === 'string' ? parsed.args.command : undefined;
   return {
     ok: true,
-    output: parser.getHelp(command),
+    output: command
+      ? parser.getHelp(command)
+      : parser.getHelp() +
+        '\nProject scope: lynx-simulator --project-root <directory> <command> [options]\n' +
+        'Local installs default to the consuming package; standalone global installs use the user registry.',
     stdout: 'text',
   };
 }
