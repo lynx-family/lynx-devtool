@@ -235,8 +235,14 @@ jobs:
       - name: Copy lynx-trace to resources
         run: mv temp-lynx-trace/perfetto-ui-*.tar.gz packages/lynx-devtool-cli/resources/lynx-trace.tar.gz
 
-      - name: Build all packages
-        run: pnpm run build:all
+      - name: Build all packages and prepare native dependencies
+        run: |
+          set -euo pipefail
+          pnpm run clean
+          pnpm run build:all
+          # Native dependencies must match the package target, not the runner CPU.
+          node -e 'const fs = require("fs"); const path = require("path"); const sharpDir = path.dirname(require.resolve("sharp/package.json")); for (const dir of ["build", "vendor"]) fs.rmSync(path.join(sharpDir, dir), { recursive: true, force: true });'
+          npm_config_arch=${{ matrix.arch }} pnpm rebuild sharp
 
       - name: Install Apple Certificate
         if: inputs.validate_only != true && (matrix.arch == 'arm64' || matrix.arch == 'x64')
@@ -267,15 +273,40 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: true
           CSC_LINK: ${{ secrets.MACOS_CERTIFICATE }}
           CSC_KEY_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
-        run: pnpm run production:mac-${{ matrix.arch }}
+        run: pnpm exec cross-env NODE_ENV=production electron-builder --${{ matrix.arch }}
 
       - name: Validate unsigned ${{ matrix.arch }} package
         if: inputs.validate_only == true
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: >-
-          pnpm run production:mac-${{ matrix.arch }}
+          pnpm exec cross-env NODE_ENV=production electron-builder --${{ matrix.arch }}
           --publish never --config.mac.identity=null --config.mac.notarize=false
+
+      - name: Verify macOS package architectures
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          app_path=$(find dist -maxdepth 2 -type d -name 'LynxDevTool.app' -print -quit)
+          test -n "$app_path"
+          expected_arch=arm64
+          sharp_arch=arm64v8
+          if [ "$TARGET_ARCH" = x64 ]; then
+            expected_arch=x86_64
+            sharp_arch=x64
+          fi
+          resources="$app_path/Contents/Resources/app.asar.unpacked/node_modules/sharp"
+          vips_version=$(node -e 'console.log(require(process.argv[1]).config.libvips)' "$resources/package.json")
+          for binary in \
+            "$app_path/Contents/MacOS/LynxDevTool" \
+            "$app_path/Contents/Frameworks/Electron Framework.framework/Electron Framework" \
+            "$resources/build/Release/sharp-darwin-$sharp_arch.node" \
+            "$resources/vendor/$vips_version/darwin-$sharp_arch/lib/libvips-cpp.42.dylib"; do
+            test -f "$binary"
+            file "$binary"
+            lipo "$binary" -verify_arch "$expected_arch"
+          done
 
       - name: Find DMG Path
         id: find_dmg
