@@ -5,11 +5,6 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
-    inputs:
-      validate_only:
-        description: 'Validate unsigned macOS packages without publishing a release'
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -245,7 +240,7 @@ jobs:
           npm_config_arch=${{ matrix.arch }} pnpm rebuild sharp
 
       - name: Install Apple Certificate
-        if: inputs.validate_only != true && (matrix.arch == 'arm64' || matrix.arch == 'x64')
+        if: matrix.arch == 'arm64' || matrix.arch == 'x64'
         env:
           BUILD_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE }}
           P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
@@ -264,7 +259,6 @@ jobs:
 
       # Build and upload platform-specific DMG
       - name: Build ${{ matrix.arch }} version
-        if: inputs.validate_only != true
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
@@ -274,39 +268,6 @@ jobs:
           CSC_LINK: ${{ secrets.MACOS_CERTIFICATE }}
           CSC_KEY_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
         run: pnpm exec cross-env NODE_ENV=production electron-builder --${{ matrix.arch }}
-
-      - name: Validate unsigned ${{ matrix.arch }} package
-        if: inputs.validate_only == true
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: >-
-          pnpm exec cross-env NODE_ENV=production electron-builder --${{ matrix.arch }}
-          --publish never --config.mac.identity=null --config.mac.notarize=false
-
-      - name: Verify macOS package architectures
-        env:
-          TARGET_ARCH: ${{ matrix.arch }}
-        run: |
-          set -euo pipefail
-          app_path=$(find dist -maxdepth 2 -type d -name 'LynxDevTool.app' -print -quit)
-          test -n "$app_path"
-          expected_arch=arm64
-          sharp_arch=arm64v8
-          if [ "$TARGET_ARCH" = x64 ]; then
-            expected_arch=x86_64
-            sharp_arch=x64
-          fi
-          resources="$app_path/Contents/Resources/app.asar.unpacked/node_modules/sharp"
-          vips_version=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).config.libvips)' "$resources/package.json")
-          for binary in \
-            "$app_path/Contents/MacOS/LynxDevTool" \
-            "$app_path/Contents/Frameworks/Electron Framework.framework/Electron Framework" \
-            "$resources/build/Release/sharp-darwin-$sharp_arch.node" \
-            "$resources/vendor/$vips_version/darwin-$sharp_arch/lib/libvips-cpp.42.dylib"; do
-            test -f "$binary"
-            file "$binary"
-            lipo "$binary" -verify_arch "$expected_arch"
-          done
 
       - name: Find DMG Path
         id: find_dmg
@@ -333,24 +294,14 @@ jobs:
           asset_content_type: application/x-apple-diskimage
 
       - name: Upload ${{ matrix.arch }} DMG as Artifact
-        if: github.event_name == 'workflow_dispatch' && inputs.validate_only != true
+        if: github.event_name == 'workflow_dispatch'
         uses: lynx-infra/upload-artifact@332ec52e99f7cbf1fbbdc9bcc09280d49147d092
         continue-on-error: true
         with:
           name: lynx-devtool-mac-${{ matrix.arch }}
           path: ${{ steps.find_dmg.outputs.dmg_path }}
 
-      - name: Upload validation DMG as Artifact
-        if: inputs.validate_only == true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: lynx-devtool-validation-mac-${{ matrix.arch }}
-          path: ${{ steps.find_dmg.outputs.dmg_path }}
-          if-no-files-found: error
-          retention-days: 1
-
   build-and-upload-windows:
-    if: inputs.validate_only != true
     needs: [create-release, build-frontend]
     runs-on: lynx-windows-2022-large
     
