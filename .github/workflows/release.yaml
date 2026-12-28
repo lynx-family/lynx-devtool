@@ -157,7 +157,7 @@ jobs:
 
   build-and-upload-macos:
     needs: [create-release, build-frontend]
-    runs-on: lynx-darwin-14-medium
+    runs-on: lynx-darwin-15.6.1-medium
     strategy:
       matrix:
         arch: [arm64, x64]
@@ -165,8 +165,15 @@ jobs:
     steps:
       - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3
 
-      - name: ln Python
-        run: ln -s `which python3` /usr/local/bin/python
+      - name: Ensure python (user bin)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          PY3=$(command -v python3)
+          ln -sf "$PY3" "$HOME/.local/bin/python"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/python" --version
 
       # Node and pnpm setup steps
       - name: Setup Node.js
