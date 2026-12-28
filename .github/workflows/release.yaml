@@ -297,7 +297,7 @@ jobs:
             sharp_arch=x64
           fi
           resources="$app_path/Contents/Resources/app.asar.unpacked/node_modules/sharp"
-          vips_version=$(node -e 'console.log(require(process.argv[1]).config.libvips)' "$resources/package.json")
+          vips_version=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).config.libvips)' "$resources/package.json")
           for binary in \
             "$app_path/Contents/MacOS/LynxDevTool" \
             "$app_path/Contents/Frameworks/Electron Framework.framework/Electron Framework" \
