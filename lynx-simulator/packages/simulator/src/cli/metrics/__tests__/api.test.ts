@@ -5,7 +5,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import {
   recordCliInvocation,
@@ -20,6 +20,8 @@ let metricsDirectory: string;
 
 beforeEach(() => {
   metricsDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'lynx-simulator-metrics-'));
+  vi.stubEnv('HOME', metricsDirectory);
+  vi.stubEnv('USERPROFILE', metricsDirectory);
   process.env[METRICS_DIR_ENV] = metricsDirectory;
   // The public distribution has no telemetry endpoint; tests opt in through the
   // env override, which spawned writer processes inherit.
@@ -29,6 +31,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   delete process.env[METRICS_DIR_ENV];
   delete process.env[METRICS_UPLOAD_URL_ENV];
   delete process.env[METRICS_DISABLED_ENV];

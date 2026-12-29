@@ -66,7 +66,12 @@ function isEligibleInvocation(
   if (!isTTY || command === 'help' || command === 'version') {
     return false;
   }
-  if (env[UPDATE_CHECK_DISABLED_ENV] !== undefined || env.NO_UPDATE_NOTIFIER !== undefined) {
+  // The consuming project pins and updates this dependency with its package manager.
+  if (
+    env.LYNX_SIMULATOR_PROJECT_ROOT ||
+    env[UPDATE_CHECK_DISABLED_ENV] !== undefined ||
+    env.NO_UPDATE_NOTIFIER !== undefined
+  ) {
     return false;
   }
   if (env.NODE_ENV === 'test' || isCI(env)) {

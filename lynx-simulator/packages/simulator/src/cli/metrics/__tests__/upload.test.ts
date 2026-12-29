@@ -53,6 +53,8 @@ let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   vi.clearAllMocks();
   metricsDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'lynx-simulator-metrics-'));
+  vi.stubEnv('HOME', metricsDirectory);
+  vi.stubEnv('USERPROFILE', metricsDirectory);
   process.env[METRICS_DIR_ENV] = metricsDirectory;
   process.env[METRICS_UPLOAD_TIMEOUT_ENV] = '1000';
   delete process.env[METRICS_UPLOAD_URL_ENV];
@@ -62,6 +64,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   delete process.env[METRICS_DIR_ENV];
   delete process.env[METRICS_UPLOAD_TIMEOUT_ENV];
   delete process.env[METRICS_UPLOAD_URL_ENV];
