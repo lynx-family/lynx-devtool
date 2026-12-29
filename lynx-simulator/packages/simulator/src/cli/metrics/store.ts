@@ -303,17 +303,14 @@ async function ensureSessionMeta(metricsDirectory: string, packageVersion: strin
         await createInitialMetricsFile(
           metricsDirectory,
           metricsPath,
-          createSessionMetaEvent(metricsDirectory, packageVersion)
+          createSessionMetaEvent(packageVersion)
         );
         continue;
     }
   }
 }
 
-function createSessionMetaEvent(
-  metricsDirectory: string,
-  packageVersion: string
-): SessionMetaEvent {
+function createSessionMetaEvent(packageVersion: string): SessionMetaEvent {
   return {
     type: 'session_meta',
     schemaVersion: CLI_METRICS_SCHEMA_VERSION,
@@ -322,7 +319,7 @@ function createSessionMetaEvent(
       name: 'lynx-simulator',
       version: packageVersion,
     },
-    identity: getCliMetricIdentity(metricsDirectory),
+    identity: getCliMetricIdentity(),
     host: getCliMetricHostInfo(),
   };
 }

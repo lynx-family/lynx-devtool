@@ -20,6 +20,26 @@ Install the published npm package globally:
 npm install -g @lynx-js/lynx-simulator
 ```
 
+For a project installation, run:
+
+```bash
+npm install -D @lynx-js/lynx-simulator
+npm exec -- lynx-simulator status
+```
+
+The local CLI uses the nearest enclosing package.json as the project root,
+including when a workspace hoists the executable. Instances, logs, extension
+caches and metrics queues go under `<project-root>/.lynx-simulator/`; add
+`.lynx-simulator/` to your `.gitignore`. Commands such as `status` and
+`quit --all` operate only within that root. To select another root explicitly,
+put `--project-root <directory>` or `--project-root=<directory>` **before**
+the command. Either form overrides `LYNX_SIMULATOR_PROJECT_ROOT`; an empty
+environment value leaves project discovery enabled. Relative input paths still
+resolve from the working directory. Update the CLI with your package manager.
+
+Standalone global installations continue to use `~/.lynx-simulator/`.
+Project commands do not migrate or clear existing global state.
+
 ## Usage
 
 Start the home page. On Linux it runs windowless; use `lynx-simulator status`

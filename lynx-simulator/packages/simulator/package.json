@@ -80,6 +80,9 @@
   "bin": {
     "lynx-simulator": "./bin/lynx-simulator.js"
   },
+  "lynxSimulator": {
+    "projectScope": true
+  },
   "dependencies": {
     "@lynx-js/lynx-simulator-core": "0.0.12",
     "@lynx-js/lynxtron": "0.0.31",
