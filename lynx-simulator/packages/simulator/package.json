@@ -1,6 +1,6 @@
 {
   "name": "@lynx-js/lynx-simulator",
-  "version": "0.0.14",
+  "version": "0.0.15",
   "description": "Lynx desktop simulator application and CLI built with Lynxtron.",
   "license": "Apache-2.0",
   "author": "The Lynx Authors",
